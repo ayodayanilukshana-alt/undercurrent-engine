@@ -1,0 +1,27 @@
+name: plan-slots
+on:
+  schedule: [{cron: "*/15 * * * *"}]     # Wispbyte or Cloudflare cron may also POST workflow_dispatch
+  workflow_dispatch:
+concurrency: {group: plan-slots, cancel-in-progress: false}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Create jobs for slots whose launch_at has passed (publish_at - 240 min)
+        env: {TURSO_URL: "${{ secrets.TURSO_URL }}", TURSO_TOKEN: "${{ secrets.TURSO_TOKEN }}"}
+        run: python engine/plan_slots.py --emit-matrix > matrix.json
+      - id: m
+        run: echo "jobs=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
+    outputs: {jobs: "${{ steps.m.outputs.jobs }}"}
+  dispatch:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy: {max-parallel: 3, matrix: {job: "${{ fromJson(needs.plan.outputs.jobs) }}"}}
+    uses: ./.github/workflows/produce.yml
+    with: {job_id: "${{ matrix.job }}"}
+    secrets: inherit

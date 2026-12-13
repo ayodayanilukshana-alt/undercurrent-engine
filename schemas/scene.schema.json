@@ -1,0 +1,7 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"SceneList","type":"object","required":["fps","width","height","scenes"],
+ "properties":{"fps":{"const":24},"width":{"const":1920},"height":{"const":1080},
+  "scenes":{"type":"array","minItems":30,"items":{"type":"object","required":["id","start_s","end_s","chapter","component","props","narration_ids"],
+   "properties":{"id":{"type":"string"},"start_s":{"type":"number"},"end_s":{"type":"number"},"chapter":{"type":"integer"},
+    "weight":{"enum":["simple","standard","heavy"]},
+    "component":{"enum":["Title","KineticText","Timeline","MapReveal","DiagramFlow","StatCounter","BarRace","QuoteCard","IllustrationScene","SourceCard","ChapterCard"]},
+    "props":{"type":"object"},"narration_ids":{"type":"array","items":{"type":"string"}}}}}}}

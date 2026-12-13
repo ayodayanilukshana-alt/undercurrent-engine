@@ -1,0 +1,40 @@
+name: ci-smoke
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Run unit tests
+        run: python -m pytest -q tests
+      - name: Check required secrets and variables are configured
+        env:
+          TURSO_URL: ${{ secrets.TURSO_URL }}
+          TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+          MEDIA_REPO: ${{ vars.MEDIA_REPO }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          required = [
+              "TURSO_URL",
+              "TURSO_TOKEN",
+              "RELAY_API_KEY",
+              "GEMINI_API_KEY",
+              "MEDIA_TOKEN",
+              "MEDIA_REPO",
+          ]
+          missing = [name for name in required if not os.environ.get(name, "").strip()]
+          if missing:
+              print("Missing or empty required secrets/variables:", ", ".join(missing))
+              sys.exit(1)
+          print(f"All {len(required)} required secrets and variables are non-empty.")
+          PY

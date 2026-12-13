@@ -1,0 +1,12 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","title":"StyleDNA","type":"object",
+ "required":["palette","typography","texture","illustration","motion","layout","pacing","map_style","camera"],
+ "properties":{
+  "palette":{"type":"object","required":["bg","ink","accent1","accent2","muted"],"additionalProperties":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}},
+  "typography":{"type":"object","required":["display","body","mono_numbers"],"properties":{"display":{"type":"string"},"body":{"type":"string"},"mono_numbers":{"type":"string"},"case":{"enum":["sentence","upper","title"]}}},
+  "texture":{"enum":["paper","grid","blueprint","halftone","clean","chalk"]},
+  "illustration":{"type":"object","required":["stroke_width","corner","fill_style"],"properties":{"stroke_width":{"type":"number","minimum":0,"maximum":8},"corner":{"enum":["sharp","rounded"]},"fill_style":{"enum":["flat","hatched","duotone","outline"]}}},
+  "motion":{"type":"object","required":["easing","default_ms"],"properties":{"easing":{"enum":["easeInOutCubic","easeOutExpo","spring","linear"]},"default_ms":{"type":"integer","minimum":150,"maximum":1500}}},
+  "layout":{"type":"object","required":["card","safe_margin_px"],"properties":{"card":{"enum":["sticky-note","ledger","poster","plain"]},"safe_margin_px":{"type":"integer"}}},
+  "pacing":{"type":"object","required":["avg_scene_s","pattern_interrupt_every_s"],"properties":{"avg_scene_s":{"type":"number","minimum":3,"maximum":14},"pattern_interrupt_every_s":{"type":"number","minimum":20,"maximum":90}}},
+  "map_style":{"enum":["none","flat-political","topographic","blueprint","night"]},
+  "camera":{"enum":["static","slow-push","pan-drift","parallax"]}}}

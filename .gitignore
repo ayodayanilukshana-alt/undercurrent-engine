@@ -1,0 +1,11 @@
+_ref_gignilo/
+_docs/
+.env
+.env.*
+work/
+out/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+remotion/out/

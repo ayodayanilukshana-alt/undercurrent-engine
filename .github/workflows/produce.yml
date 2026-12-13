@@ -1,0 +1,65 @@
+name: produce
+on:
+  workflow_call:
+    inputs: {job_id: {required: true, type: string}}
+  workflow_dispatch:
+    inputs: {job_id: {required: true, type: string}, from_stage: {required: false, type: string, default: ""}}
+concurrency: {group: "job-${{ inputs.job_id }}", cancel-in-progress: false}
+env:
+  TURSO_URL: ${{ secrets.TURSO_URL }}
+  TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
+  RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  MEDIA_REPO: ${{ vars.MEDIA_REPO }}
+  MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+jobs:
+  prepare:                      # research -> verify -> script -> tts -> scenes (text-only, cheap)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs: {chunks: "${{ steps.plan.outputs.chunks }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Run resumable stages (topic..scenes). Each stage writes state to Turso and skips if already done.
+        run: python engine/run_stages.py --job "${{ inputs.job_id }}" --upto scenes --from "${{ inputs.from_stage }}"
+      - id: plan
+        run: echo "chunks=$(python engine/render_planner_cli.py --job '${{ inputs.job_id }}')" >> "$GITHUB_OUTPUT"
+  render:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: {chunk: "${{ fromJson(needs.prepare.outputs.chunks) }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: remotion/package-lock.json}
+      - run: cd remotion && npm ci && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Render frames ${{ matrix.chunk.frame_start }}-${{ matrix.chunk.frame_end }} at 24fps 1080p
+        run: |
+          python engine/fetch_job_inputs.py --job "${{ inputs.job_id }}"
+          cd remotion && npx remotion render src/index.ts LongForm "../out/chunk_${{ matrix.chunk.chunk }}.mp4" \
+            --props=../work/props.json --frames=${{ matrix.chunk.frame_start }}-$(( ${{ matrix.chunk.frame_end }} - 1 )) \
+            --codec=h264 --crf=20 --concurrency=4 --muted
+      - run: python engine/upload_chunk.py --job "${{ inputs.job_id }}" --chunk "${{ matrix.chunk.chunk }}" --file out/chunk_${{ matrix.chunk.chunk }}.mp4
+  finish:                       # stitch -> loudnorm -> QC -> package -> mark ready
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Stitch (concat copy), mix narration+music with sidechain ducking, loudnorm to -14 LUFS
+        run: python engine/run_stages.py --job "${{ inputs.job_id }}" --from stitch --upto package
+      - name: Mark ready or alert
+        if: always()
+        run: python engine/finalize.py --job "${{ inputs.job_id }}" --status "${{ job.status }}"

@@ -1,0 +1,206 @@
+[
+  {
+    "slug": "the-quiet-standard",
+    "name": "The Quiet Standard",
+    "language": "en",
+    "publish_cron": "0 14 * * 1,4",
+    "concept_json": {
+      "promise": "The forgotten decisions hiding inside everyday objects and routines.",
+      "signature_format": "One object, one decision, who still pays",
+      "rpm_tier": "Mid-high",
+      "open_in": "Launch",
+      "viewer": "Curious adults 22-55 who like engineering, history and 'why is it like that'.",
+      "language_notes": "English (international, plain, no slang). Dubbed tracks: German, Spanish.",
+      "length": "8-15 minutes",
+      "structure_family": "rotate between (a) mystery, (b) rivalry of two standards, (c) one decision's chain of consequences, (d) a day when the standard failed.",
+      "voice": "calm, precise, dry wit, never hype. No invented first-person experiences. No fake expert persona.",
+      "visual_style": "warm off-white paper texture, navy ink technical illustration, one amber accent, thin construction lines, flat lighting, no photorealism, no text in images, no logos, no real people's likenesses. 16:9.",
+      "never": "politics of the day, medical/legal/financial advice, gore, unverifiable 'fun facts'.",
+      "sources_preferred": "standards bodies, archives, museums, patents, peer-reviewed work, official histories."
+    }
+  },
+  {
+    "slug": "chokepoint-atlas",
+    "name": "Chokepoint Atlas",
+    "language": "en",
+    "publish_cron": "0 14 * * 2,5",
+    "concept_json": {
+      "promise": "One narrow place, and everything that depends on it. The narrow places the world economy squeezes through.",
+      "signature_format": "Animated map zooming into one bottleneck",
+      "rpm_tier": "High",
+      "open_in": "Wave 2",
+      "viewer": "Business-curious and geography-curious adults 20-50.",
+      "language_notes": "English. Dubbed tracks: German, Spanish.",
+      "length": "9-12 minutes",
+      "structure_family": "(a) trace one product backwards, (b) what-if closure grounded in a documented past event, (c) how the bottleneck was created, (d) who is trying to route around it.",
+      "voice": "measured briefing, concrete numbers with dates, no doom language.",
+      "visual_style": "dark slate base map, sand-coloured land, coral route lines, large simple icons, no photorealism, no flags used as decoration. 16:9.",
+      "never": "war predictions, investment tips, taking political sides, undated statistics.",
+      "sources_preferred": "official statistics, port and canal authorities, UN and World Bank data, company filings, Natural Earth maps."
+    }
+  },
+  {
+    "slug": "nopenena-lowa",
+    "name": "නොපෙනෙන ලොව",
+    "language": "si",
+    "publish_cron": "0 12 * * 3,6",
+    "concept_json": {
+      "promise": "Hidden systems behind Sri Lankan and Asian history, told in natural Sinhala.",
+      "signature_format": "Illustrated chronicle",
+      "rpm_tier": "Low, loyal",
+      "open_in": "Wave 2 or 3",
+      "viewer": "Sinhala-speaking students and adults.",
+      "language_notes": "Sinhala, written originally in Sinhala (not translated line by line).",
+      "length": "8-12 minutes",
+      "structure_family": "(a) how it worked, (b) journey of one object, (c) two chronicles disagree, (d) what remains today.",
+      "voice": "warm storyteller, standard spoken-register Sinhala, explain technical words.",
+      "visual_style": "earthy mineral colours, hand-drawn chronicle illustration, parchment maps, no photorealism, no religious imagery used for shock. 16:9.",
+      "never": "ethnic or religious provocation, legend presented as proven fact.",
+      "sources_preferred": "archaeological department publications, university research, inscriptions studies, museum records."
+    }
+  },
+  {
+    "slug": "second-draft",
+    "name": "Second Draft",
+    "language": "en",
+    "publish_cron": "0 15 * * 1,4",
+    "concept_json": {
+      "promise": "Popular 'facts' traced to their first appearance.",
+      "signature_format": "Evidence board, verdict at end",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 3"
+    }
+  },
+  {
+    "slug": "the-maintenance-files",
+    "name": "The Maintenance Files",
+    "language": "en",
+    "publish_cron": "0 15 * * 2,5",
+    "concept_json": {
+      "promise": "How huge things are kept from failing.",
+      "signature_format": "Cutaway diagrams, 'a day without it'",
+      "rpm_tier": "Mid-high",
+      "open_in": "Wave 4"
+    }
+  },
+  {
+    "slug": "forecast-autopsy",
+    "name": "Forecast Autopsy",
+    "language": "en",
+    "publish_cron": "0 15 * * 3,6",
+    "concept_json": {
+      "promise": "Old predictions scored against what happened.",
+      "signature_format": "Scorecard timeline",
+      "rpm_tier": "High",
+      "open_in": "Wave 4"
+    }
+  },
+  {
+    "slug": "built-for-centuries",
+    "name": "Built for Centuries",
+    "language": "en",
+    "publish_cron": "0 16 * * 1,4",
+    "concept_json": {
+      "promise": "Projects designed to outlast their makers.",
+      "signature_format": "Deep-time ruler",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 4"
+    }
+  },
+  {
+    "slug": "the-price-then",
+    "name": "The Price Then",
+    "language": "en",
+    "publish_cron": "0 16 * * 2,5",
+    "concept_json": {
+      "promise": "Economic history through what one thing cost.",
+      "signature_format": "Receipt that grows through time",
+      "rpm_tier": "High",
+      "open_in": "Wave 4"
+    }
+  },
+  {
+    "slug": "lines-on-the-map",
+    "name": "Lines on the Map",
+    "language": "en",
+    "publish_cron": "0 16 * * 3,6",
+    "concept_json": {
+      "promise": "Why odd borders, names and routes exist.",
+      "signature_format": "Map layers peeled back",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 5"
+    }
+  },
+  {
+    "slug": "warnings-filed",
+    "name": "Warnings Filed",
+    "language": "en",
+    "publish_cron": "0 17 * * 1,4",
+    "concept_json": {
+      "promise": "The signals ignored before system failures.",
+      "signature_format": "Document trail, no gore",
+      "rpm_tier": "Mid-high",
+      "open_in": "Wave 5"
+    }
+  },
+  {
+    "slug": "evolved-engineering",
+    "name": "Evolved Engineering",
+    "language": "en",
+    "publish_cron": "0 17 * * 2,5",
+    "concept_json": {
+      "promise": "Problems nature solved before we did.",
+      "signature_format": "Specimen plate to blueprint",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 5"
+    }
+  },
+  {
+    "slug": "how-a-city-drinks",
+    "name": "How a City Drinks",
+    "language": "en",
+    "publish_cron": "0 17 * * 3,6",
+    "concept_json": {
+      "promise": "Water, power and waste, city by city.",
+      "signature_format": "Follow one litre",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 5"
+    }
+  },
+  {
+    "slug": "the-unbuilt",
+    "name": "The Unbuilt",
+    "language": "en",
+    "publish_cron": "0 18 * * 1,4",
+    "concept_json": {
+      "promise": "Serious megaprojects that never happened.",
+      "signature_format": "Plan-versus-reality overlay",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 6"
+    }
+  },
+  {
+    "slug": "invisible-trades",
+    "name": "Invisible Trades",
+    "language": "en",
+    "publish_cron": "0 18 * * 2,5",
+    "concept_json": {
+      "promise": "Jobs that quietly keep the world running.",
+      "signature_format": "Hour-by-hour shift",
+      "rpm_tier": "Mid",
+      "open_in": "Wave 6"
+    }
+  },
+  {
+    "slug": "small-math-large-stakes",
+    "name": "Small Math, Large Stakes",
+    "language": "en",
+    "publish_cron": "0 18 * * 3,6",
+    "concept_json": {
+      "promise": "The arithmetic inside big decisions.",
+      "signature_format": "Worked puzzle, then history",
+      "rpm_tier": "Mid-high",
+      "open_in": "Wave 6"
+    }
+  }
+]
