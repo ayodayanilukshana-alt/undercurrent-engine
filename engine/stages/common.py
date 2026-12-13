@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 from pathlib import Path
+import re
 import uuid
 
 try:
@@ -112,6 +113,36 @@ def artifact_exists(ctx: StageContext, filename: str) -> bool:
         return True
     except Exception:
         return False
+
+
+def load_ts_style_dna(slug: str) -> dict | None:
+    """Parse starter StyleDNA object literal from remotion/src/themes/<slug>.ts if present."""
+    themes_dir = SCHEMAS_DIR.parent / "remotion" / "src" / "themes"
+    ts_path = themes_dir / f"{slug}.ts"
+    if not ts_path.is_file():
+        return None
+    raw = ts_path.read_text(encoding="utf-8")
+    m = re.search(r"export const \w+\s*:\s*StyleDNA\s*=\s*(\{.*\});", raw, re.S)
+    if not m:
+        return None
+    obj_src = m.group(1)
+    obj_src = re.sub(r'([{\s,])([A-Za-z_][A-Za-z0-9_]*)\s*:', r'\1"\2":', obj_src)
+    obj_src = re.sub(r",\s*([}\]])", r"\1", obj_src)
+    return json.loads(obj_src)
+
+
+def resolve_style_dna(db, channel: dict, explicit: dict | None = None) -> dict:
+    """Return approved Turso style_dna if linked, else starter theme from remotion/src/themes/."""
+    if isinstance(explicit, dict) and explicit.get("palette"):
+        return explicit
+    if db and channel.get("style_dna_id"):
+        rows = db.execute("SELECT dna_json FROM style_dna WHERE id = ?", [channel["style_dna_id"]])
+        if rows:
+            raw = rows[0].get("dna_json")
+            if raw:
+                return json.loads(raw) if isinstance(raw, str) else raw
+    slug = str(channel.get("slug") or "the-quiet-standard")
+    return load_ts_style_dna(slug) or load_ts_style_dna("the-quiet-standard") or {}
 
 
 def record_asset(ctx: StageContext, job_id: str, kind: str, storage_key: str, nbytes: int, digest: str) -> None:

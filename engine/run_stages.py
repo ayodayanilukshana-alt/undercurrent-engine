@@ -13,18 +13,22 @@ if _ENGINE_DIR not in sys.path:
     sys.path.insert(0, _ENGINE_DIR)
 
 from llm_router import LLMRouter
-from stages import research, script, topic, tts, verify
+from stages import package, qc, research, scenes, script, stitch, topic, tts, verify
 from stages.common import StageContext, ts_log
 import storage
 import turso
 
-STAGE_ORDER = ["topic", "research", "verify", "script", "tts", "scenes", "stitch", "qc", "package"]
+STAGE_ORDER = ["topic", "research", "verify", "script", "tts", "scenes", "render", "stitch", "qc", "package"]
 STAGE_REGISTRY = {
     "topic": topic,
     "research": research,
     "verify": verify,
     "script": script,
     "tts": tts,
+    "scenes": scenes,
+    "stitch": stitch,
+    "qc": qc,
+    "package": package,
 }
 ALLOWED_JOB_KEY_COLS = {
     "topic_json",

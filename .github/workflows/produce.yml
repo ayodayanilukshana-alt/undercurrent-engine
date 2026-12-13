@@ -1,10 +1,17 @@
 name: produce
 on:
   workflow_call:
-    inputs: {job_id: {required: true, type: string}}
+    inputs:
+      job_id: {required: true, type: string}
   workflow_dispatch:
-    inputs: {job_id: {required: true, type: string}, from_stage: {required: false, type: string, default: ""}}
-concurrency: {group: "job-${{ inputs.job_id }}", cancel-in-progress: false}
+    inputs:
+      job_id: {required: false, type: string, default: ""}
+      channel_slug: {required: false, type: string, default: "the-quiet-standard"}
+      mode: {required: false, type: string, default: "zero_spend"}
+      from_stage: {required: false, type: string, default: ""}
+concurrency:
+  group: "job-${{ inputs.job_id || github.run_id }}"
+  cancel-in-progress: false
 env:
   PYTHONUNBUFFERED: "1"
   TURSO_URL: ${{ secrets.TURSO_URL }}
@@ -14,19 +21,40 @@ env:
   MEDIA_REPO: ${{ vars.MEDIA_REPO }}
   MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
 jobs:
-  prepare:                      # research -> verify -> script -> tts -> scenes (text-only, cheap)
+  prepare:                      # topic -> research -> verify -> script -> tts -> scenes
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    outputs: {chunks: "${{ steps.plan.outputs.chunks }}"}
+    outputs:
+      job_id: "${{ steps.init_job.outputs.job_id }}"
+      chunks: "${{ steps.plan.outputs.chunks }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
-      - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - name: Run resumable stages (topic..scenes). Each stage writes state to Turso and skips if already done.
-        run: python -u engine/run_stages.py --job "${{ inputs.job_id }}" --upto scenes --from "${{ inputs.from_stage }}"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng
+          pip install --upgrade -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: piper-voices-v1
+      - id: init_job
+        name: Resolve or create production job ID
+        run: |
+          if [ -n "${{ inputs.job_id }}" ]; then
+            echo "job_id=${{ inputs.job_id }}" >> "$GITHUB_OUTPUT"
+          else
+            NEW_ID=$(python -u engine/create_test_job.py --channel "${{ inputs.channel_slug || 'the-quiet-standard' }}" --mode "${{ inputs.mode || 'zero_spend' }}")
+            echo "Created production job_id=$NEW_ID"
+            echo "job_id=$NEW_ID" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run resumable stages (topic..scenes)
+        run: python -u engine/run_stages.py --job "${{ steps.init_job.outputs.job_id }}" --upto scenes --from "${{ inputs.from_stage }}"
       - id: plan
-        run: echo "chunks=$(python engine/render_planner_cli.py --job '${{ inputs.job_id }}')" >> "$GITHUB_OUTPUT"
+        run: |
+          MATRIX=$(python -u engine/render_planner_cli.py --job "${{ steps.init_job.outputs.job_id }}")
+          echo "chunks=$MATRIX" >> "$GITHUB_OUTPUT"
   render:
     needs: prepare
     runs-on: ubuntu-latest
@@ -39,18 +67,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
-      - run: pip install -r requirements.txt
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: remotion/package-lock.json}
-      - run: cd remotion && npm ci && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+          pip install --upgrade -r requirements.txt
+          cd remotion && npm ci
       - name: Render frames ${{ matrix.chunk.frame_start }}-${{ matrix.chunk.frame_end }} at 24fps 1080p
         run: |
-          python engine/fetch_job_inputs.py --job "${{ inputs.job_id }}"
+          python -u engine/fetch_job_inputs.py --job "${{ needs.prepare.outputs.job_id }}"
           cd remotion && npx remotion render src/index.ts LongForm "../out/chunk_${{ matrix.chunk.chunk }}.mp4" \
             --props=../work/props.json --frames=${{ matrix.chunk.frame_start }}-$(( ${{ matrix.chunk.frame_end }} - 1 )) \
             --codec=h264 --crf=20 --concurrency=4 --muted
-      - run: python engine/upload_chunk.py --job "${{ inputs.job_id }}" --chunk "${{ matrix.chunk.chunk }}" --file out/chunk_${{ matrix.chunk.chunk }}.mp4
-  finish:                       # stitch -> loudnorm -> QC -> package -> mark ready
+      - run: python -u engine/upload_chunk.py --job "${{ needs.prepare.outputs.job_id }}" --chunk "${{ matrix.chunk.chunk }}" --file "out/chunk_${{ matrix.chunk.chunk }}.mp4"
+  finish:                       # stitch -> loudnorm -> QC -> package -> finalize
     needs: render
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -58,9 +89,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
-      - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - name: Stitch (concat copy), mix narration+music with sidechain ducking, loudnorm to -14 LUFS
-        run: python -u engine/run_stages.py --job "${{ inputs.job_id }}" --from stitch --upto package
-      - name: Mark ready or alert
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          pip install --upgrade -r requirements.txt
+      - name: Stitch (concat copy), mix narration+music+SFX (-14 LUFS), QC, and Package
+        run: python -u engine/run_stages.py --job "${{ needs.prepare.outputs.job_id }}" --from stitch --upto package
+      - name: Finalize job (cleanup chunks, mark ready/alert, print summary)
         if: always()
-        run: python engine/finalize.py --job "${{ inputs.job_id }}" --status "${{ job.status }}"
+        run: python -u engine/finalize.py --job "${{ needs.prepare.outputs.job_id }}" --status "${{ job.status }}"

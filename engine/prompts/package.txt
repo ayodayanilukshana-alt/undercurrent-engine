@@ -1,0 +1,14 @@
+You package a finished documentary. INPUTS: script {script}, chapter timestamps {chapters}, ledger sources {sources}, channel card {concept_json}, language {language}.
+Produce JSON: {
+ "titles": [5 options, <=62 chars, curiosity + clarity, no clickbait the video cannot pay off, no ALL CAPS, no misleading claims],
+ "best_title": index,
+ "description": "first 2 lines = hook + keyword; then 3-sentence summary; then chapters; then 'Sources' list with urls; then the AI/synthetic-content disclosure line; <=4500 chars",
+ "chapters": [{"t":"00:00","label":"..."}],
+ "tags": [<=12, specific, no tag stuffing],
+ "hashtags": [3],
+ "pinned_comment": "a question that invites a specific answer, plus sources note",
+ "thumbnail": {"text": "<=4 words", "scene_id": "<the strongest still frame>", "layout": "text-left|text-right|center", "emphasis_word": "..."},
+ "disclosure_checklist": ["Synthetic narration used: yes/no", "Realistic-looking altered footage: no", "Sources in description: yes"],
+ "language_subtitles": "same as narration"
+}
+OUTPUT JSON only.
