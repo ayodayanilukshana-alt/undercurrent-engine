@@ -1,6 +1,5 @@
-"""Procedural sound design engine: studio SFX synthesis, cinematic music bed, and -14 LUFS mix."""
+"""Procedural sound design engine: driving documentary underscore, punchy transition SFX, and -14 LUFS mix."""
 from pathlib import Path
-import shutil
 import subprocess
 import wave
 import numpy as np
@@ -15,6 +14,7 @@ SFX_NAMES = (
     "ui_pop",
     "bass_boom",
     "riser_tension",
+    "marker_tick",
 )
 
 
@@ -62,7 +62,6 @@ def _read_mono_wav_float(path: Path, sr: int = SAMPLE_RATE) -> np.ndarray:
 
 
 def _lowpass(x: np.ndarray, alpha: float) -> np.ndarray:
-    """Simple deterministic 1-pole IIR low-pass filter."""
     y = np.empty_like(x)
     prev = 0.0
     a = float(np.clip(alpha, 0.001, 0.999))
@@ -77,70 +76,77 @@ def _highpass(x: np.ndarray, alpha: float) -> np.ndarray:
 
 
 def synthesize_sfx_pack(out_dir: str | Path, sr: int = SAMPLE_RATE) -> dict[str, Path]:
-    """Deterministically synthesize all 6 documentary SFX WAVs offline."""
+    """Deterministically synthesize 7 punchy, crisp editorial SFX WAVs offline."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(42)
     paths: dict[str, Path] = {}
 
-    # 1. whoosh_deep (0.55s): sweeping filtered brown noise + warm sub glide
-    n = int(0.55 * sr)
-    t = np.linspace(0.0, 0.55, n, endpoint=False)
-    env = np.sin(np.pi * (t / 0.55)) ** 1.6
-    brown = _lowpass(rng.standard_normal(n), 0.045)
-    brown = brown / max(1e-6, np.max(np.abs(brown)))
-    sub = np.sin(2.0 * np.pi * np.cumsum(np.linspace(115.0, 46.0, n)) / sr)
-    whoosh_deep = (0.52 * brown + 0.30 * sub) * env
-    paths["whoosh_deep"] = _write_mono_wav(out / "whoosh_deep.wav", whoosh_deep, sr)
+    # 1. whoosh_deep (0.34s): tight, punchy whip-whoosh for WhipPan / ZoomThrough
+    n = int(0.34 * sr)
+    t = np.linspace(0.0, 0.34, n, endpoint=False)
+    env = (np.sin(np.pi * (t / 0.34)) ** 1.4) * np.exp(-t * 2.2)
+    air = _highpass(_lowpass(rng.standard_normal(n), 0.24), 0.03)
+    air = air / max(1e-6, np.max(np.abs(air)))
+    sub = np.sin(2.0 * np.pi * np.cumsum(np.linspace(160.0, 48.0, n)) / sr)
+    paths["whoosh_deep"] = _write_mono_wav(out / "whoosh_deep.wav", np.tanh(1.25 * (0.62 * air + 0.38 * sub) * env), sr)
 
-    # 2. whoosh_paper (0.36s): airy paper slide transient
-    n = int(0.36 * sr)
-    t = np.linspace(0.0, 0.36, n, endpoint=False)
-    env = np.sin(np.pi * (t / 0.36)) ** 1.3 * np.exp(-t * 4.5)
-    airy = _highpass(_lowpass(rng.standard_normal(n), 0.38), 0.08)
+    # 2. whoosh_paper (0.28s): crisp tactile paper snap + slide
+    n = int(0.28 * sr)
+    t = np.linspace(0.0, 0.28, n, endpoint=False)
+    env = np.sin(np.pi * (t / 0.28)) * np.exp(-t * 5.2)
+    snap = np.exp(-t * 95.0) * _highpass(rng.standard_normal(n), 0.18)
+    airy = _highpass(_lowpass(rng.standard_normal(n), 0.42), 0.10)
     airy = airy / max(1e-6, np.max(np.abs(airy)))
-    paths["whoosh_paper"] = _write_mono_wav(out / "whoosh_paper.wav", 0.55 * airy * env, sr)
+    paths["whoosh_paper"] = _write_mono_wav(out / "whoosh_paper.wav", 0.65 * airy * env + 0.25 * snap, sr)
 
-    # 3. shutter_click (0.18s): dual crisp mechanical shutter clicks 14ms apart
-    n = int(0.18 * sr)
-    t = np.linspace(0.0, 0.18, n, endpoint=False)
-    c1 = np.exp(-t * 160.0) * (np.sin(2 * np.pi * 1750 * t) + 0.6 * rng.standard_normal(n))
-    t2 = np.maximum(0.0, t - 0.015)
-    c2 = np.where(t >= 0.015, np.exp(-t2 * 190.0) * (np.sin(2 * np.pi * 2400 * t2) + 0.5 * rng.standard_normal(n)), 0.0)
-    click = 0.45 * (c1 + 0.85 * c2)
-    paths["shutter_click"] = _write_mono_wav(out / "shutter_click.wav", click, sr)
-
-    # 4. ui_pop (0.16s): clean upward chime pop
+    # 3. shutter_click (0.16s): snappy dual-blade archival camera shutter
     n = int(0.16 * sr)
     t = np.linspace(0.0, 0.16, n, endpoint=False)
-    freq = np.linspace(460.0, 920.0, n)
-    pop = np.sin(2.0 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 28.0) * np.minimum(1.0, t / 0.006)
-    paths["ui_pop"] = _write_mono_wav(out / "ui_pop.wav", 0.55 * pop, sr)
+    c1 = np.exp(-t * 175.0) * (np.sin(2 * np.pi * 1900 * t) + 0.7 * rng.standard_normal(n))
+    t2 = np.maximum(0.0, t - 0.014)
+    c2 = np.where(t >= 0.014, np.exp(-t2 * 210.0) * (np.sin(2 * np.pi * 2650 * t2) + 0.6 * rng.standard_normal(n)), 0.0)
+    paths["shutter_click"] = _write_mono_wav(out / "shutter_click.wav", 0.55 * (c1 + 0.9 * c2), sr)
 
-    # 5. bass_boom (1.20s): punchy cinema sub impact
-    n = int(1.20 * sr)
-    t = np.linspace(0.0, 1.20, n, endpoint=False)
-    freq = 40.0 + 68.0 * np.exp(-t * 18.0)
-    boom = np.sin(2.0 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 2.8) * np.minimum(1.0, t / 0.008)
-    punch = _lowpass(rng.standard_normal(n), 0.06) * np.exp(-t * 24.0)
-    boom_mix = np.tanh(1.3 * (0.72 * boom + 0.35 * punch))
-    paths["bass_boom"] = _write_mono_wav(out / "bass_boom.wav", 0.82 * boom_mix, sr)
+    # 4. ui_pop (0.14s): modern editorial pop chime
+    n = int(0.14 * sr)
+    t = np.linspace(0.0, 0.14, n, endpoint=False)
+    freq = np.linspace(520.0, 1080.0, n)
+    pop = np.sin(2.0 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 32.0) * np.minimum(1.0, t / 0.005)
+    paths["ui_pop"] = _write_mono_wav(out / "ui_pop.wav", 0.62 * pop, sr)
 
-    # 6. riser_tension (1.80s): rising harmonic swell peaking near 1.75s
-    n = int(1.80 * sr)
-    t = np.linspace(0.0, 1.80, n, endpoint=False)
-    prog = t / 1.80
-    rise_f = 110.0 * (2.0 ** (prog * 1.5))
-    shimmer = _highpass(_lowpass(rng.standard_normal(n), 0.22), 0.05) * (prog ** 2.2)
-    tone = 0.5 * np.sin(2 * np.pi * np.cumsum(rise_f) / sr) + 0.25 * np.sin(2 * np.pi * np.cumsum(rise_f * 1.5) / sr)
-    riser = (0.45 * tone + 0.30 * shimmer) * (prog ** 1.8) * np.where(t > 1.72, np.maximum(0.0, (1.80 - t) / 0.08), 1.0)
+    # 5. bass_boom (0.95s): tight cinematic sub-hit impact
+    n = int(0.95 * sr)
+    t = np.linspace(0.0, 0.95, n, endpoint=False)
+    freq = 38.0 + 82.0 * np.exp(-t * 22.0)
+    boom = np.sin(2.0 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 3.4) * np.minimum(1.0, t / 0.005)
+    punch = _lowpass(rng.standard_normal(n), 0.09) * np.exp(-t * 30.0)
+    paths["bass_boom"] = _write_mono_wav(out / "bass_boom.wav", 0.88 * np.tanh(1.4 * (0.75 * boom + 0.35 * punch)), sr)
+
+    # 6. riser_tension (1.35s): tight forward momentum swell
+    n = int(1.35 * sr)
+    t = np.linspace(0.0, 1.35, n, endpoint=False)
+    prog = t / 1.35
+    rise_f = 130.0 * (2.0 ** (prog * 1.4))
+    shimmer = _highpass(_lowpass(rng.standard_normal(n), 0.25), 0.06) * (prog ** 2.0)
+    tone = 0.45 * np.sin(2 * np.pi * np.cumsum(rise_f) / sr) + 0.25 * np.sin(2 * np.pi * np.cumsum(rise_f * 1.5) / sr)
+    riser = (0.48 * tone + 0.32 * shimmer) * (prog ** 1.6) * np.where(t > 1.28, np.maximum(0.0, (1.35 - t) / 0.07), 1.0)
     paths["riser_tension"] = _write_mono_wav(out / "riser_tension.wav", riser, sr)
+
+    # 7. marker_tick (0.22s): crisp pen scribble / highlighter sweep + soft tick
+    n = int(0.22 * sr)
+    t = np.linspace(0.0, 0.22, n, endpoint=False)
+    scribble = _highpass(_lowpass(rng.standard_normal(n), 0.32), 0.14)
+    scribble = scribble / max(1e-6, np.max(np.abs(scribble)))
+    scrib_env = np.sin(np.pi * (t / 0.22)) * (0.6 + 0.4 * np.sin(2 * np.pi * 42 * t))
+    tick = np.sin(2 * np.pi * 1320 * t) * np.exp(-t * 85.0)
+    paths["marker_tick"] = _write_mono_wav(out / "marker_tick.wav", 0.45 * scribble * scrib_env + 0.35 * tick, sr)
 
     return paths
 
 
 def synthesize_music_bed(duration_s: float, out_wav: str | Path, sr: int = SAMPLE_RATE) -> Path:
-    """Synthesize a moody, warm documentary underscore bed (or use custom track from assets/music/)."""
+    """Synthesize a layered, driving Vox/Fern-style documentary underscore bed (or use custom track in assets/music/)."""
     out = Path(out_wav)
     out.parent.mkdir(parents=True, exist_ok=True)
     music_dir = Path(__file__).resolve().parent.parent / "assets" / "music"
@@ -156,7 +162,10 @@ def synthesize_music_bed(duration_s: float, out_wav: str | Path, sr: int = SAMPL
             )
             return out
 
-    # Procedural editorial D-minor progression: Dm9 -> Bbmaj7 -> Gm7 -> A7sus4 (4s per bar)
+    # 116 BPM driving editorial progression: Dm9 -> Bbmaj7 -> Gm7 -> A7sus4 (2.069s per 4-beat bar)
+    bpm = 116.0
+    beat_s = 60.0 / bpm
+    bar_len = beat_s * 4.0
     chords = [
         [73.42, 146.83, 220.00, 261.63, 329.63],  # Dm9
         [58.27, 116.54, 174.61, 220.00, 293.66],  # Bbmaj7
@@ -165,9 +174,10 @@ def synthesize_music_bed(duration_s: float, out_wav: str | Path, sr: int = SAMPL
     ]
     n = max(sr, int(round(duration_s * sr)))
     t = np.linspace(0.0, duration_s, n, endpoint=False)
+    rng = np.random.default_rng(77)
     bed = np.zeros(n, dtype=np.float64)
+    perc = np.zeros(n, dtype=np.float64)
 
-    bar_len = 4.0
     n_bars = int(np.ceil(duration_s / bar_len))
     for bar in range(n_bars):
         st_s = bar * bar_len
@@ -178,68 +188,94 @@ def synthesize_music_bed(duration_s: float, out_wav: str | Path, sr: int = SAMPL
             continue
         tb = t[i0:i1] - st_s
         bar_dur = (i1 - i0) / sr
-        env = np.minimum(1.0, tb / 0.45) * np.minimum(1.0, np.maximum(0.0, (bar_dur - tb) / 0.45))
+        prog = min(1.0, (bar + 1) / max(1, n_bars))  # evolve energy across track
+        env = np.minimum(1.0, tb / 0.18) * np.minimum(1.0, np.maximum(0.0, (bar_dur - tb) / 0.22))
         notes = chords[bar % len(chords)]
 
-        # Warm low-passed pad
+        # 1) Evolving warm harmonic pad + 2nd harmonic warmth
         pad = np.zeros(i1 - i0, dtype=np.float64)
         for idx, freq in enumerate(notes):
-            detune = 1.0 + (idx - 2) * 0.0012
-            pad += (0.28 if idx == 0 else 0.16) * np.sin(2.0 * np.pi * freq * detune * tb)
+            detune = 1.0 + (idx - 2) * 0.0014
+            w = 0.22 if idx == 0 else (0.12 + 0.05 * prog)
+            pad += w * np.sin(2.0 * np.pi * freq * detune * tb)
         bed[i0:i1] += pad * env
 
-        # Felt piano motif arpeggio every 1.0s
-        for beat in range(4):
-            bt = beat * 1.0
+        # 2) Driving eighth-note sub-bass pulse + felt-piano motif
+        eighth_s = beat_s * 0.5
+        for step in range(8):
+            bt = step * eighth_s
             if bt >= bar_dur:
                 break
             j0 = i0 + int(round(bt * sr))
-            note_f = notes[min(len(notes) - 1, 1 + (beat % (len(notes) - 1)))]
             tn = np.linspace(0.0, (i1 - j0) / sr, i1 - j0, endpoint=False)
+
+            # Tight driving bass pulse on every 8th note (stronger on downbeats)
+            bass_amp = 0.26 if step % 2 == 0 else 0.15
+            bed[j0:i1] += bass_amp * np.sin(2.0 * np.pi * notes[0] * tn) * np.exp(-tn * 8.5) * np.minimum(1.0, tn / 0.008)
+
+            # Crisp piano/marimba arpeggio pluck
+            note_f = notes[1 + (step % (len(notes) - 1))]
             pluck = (
-                0.18 * np.sin(2.0 * np.pi * note_f * tn)
-                + 0.06 * np.sin(2.0 * np.pi * note_f * 2.0 * tn)
-            ) * np.exp(-tn * 2.4) * np.minimum(1.0, tn / 0.015)
-            bed[j0:i1] += pluck
+                0.14 * np.sin(2.0 * np.pi * note_f * tn)
+                + 0.05 * np.sin(2.0 * np.pi * note_f * 2.0 * tn)
+            ) * np.exp(-tn * 5.0) * np.minimum(1.0, tn / 0.006)
+            bed[j0:i1] += pluck * (0.7 + 0.3 * prog)
 
-    # Subtle sub-bass heartbeat pulse every 0.5s
-    pulse_env = np.exp(-((t % 0.5) * 9.0)) * 0.14
-    bed += pulse_env * np.sin(2.0 * np.pi * 55.0 * t)
+            # Subtle percussive documentary ticking / muted rim-click on 16th/8th grid
+            tick_len = min(int(0.045 * sr), i1 - j0)
+            if tick_len > 10:
+                tt = np.linspace(0.0, tick_len / sr, tick_len, endpoint=False)
+                is_snare = (step % 4 == 2)
+                hat = _highpass(rng.standard_normal(tick_len), 0.35) * np.exp(-tt * (48.0 if is_snare else 130.0))
+                perc[j0 : j0 + tick_len] += (0.14 if is_snare else 0.065) * hat
 
-    # Warm low-pass so music never competes with speech presence (1-4 kHz)
-    bed = _lowpass(bed, 0.09)
-    fade_in = np.minimum(1.0, t / 0.8)
-    fade_out = np.minimum(1.0, np.maximum(0.0, (duration_s - t) / 1.2))
+    # Warm low-pass on harmonic bed + blend crisp rhythmic percussive ticking
+    bed = _lowpass(bed, 0.13) + 0.85 * perc
+    fade_in = np.minimum(1.0, t / 0.4)
+    fade_out = np.minimum(1.0, np.maximum(0.0, (duration_s - t) / 0.8))
     bed = bed * fade_in * fade_out
     peak = max(1e-6, float(np.max(np.abs(bed))))
-    bed = (bed / peak) * 0.45
+    bed = (bed / peak) * 0.52
     return _write_mono_wav(out, bed, sr)
 
 
 def plan_sfx_events(scenes_data: dict) -> list[dict]:
-    """Automatically cue frame-exact SFX triggers from scenes_data."""
+    """Automatically cue frame-exact SFX triggers aligned to transitions, reveals, and highlights."""
     events: list[dict] = []
     scenes = scenes_data.get("scenes") or []
     for idx, sc in enumerate(scenes):
         st = float(sc.get("start_s") or 0.0)
+        dur = max(0.5, float(sc.get("end_s") or st + 1.0) - st)
         comp = str(sc.get("component") or "")
         props = sc.get("props") or {}
+        trans = str(props.get("transition") or "")
 
-        if comp == "Title":
-            events.append({"sfx": "bass_boom", "time_s": st, "gain": 0.68})
-        elif comp == "ChapterCard":
-            if st >= 1.8:
-                events.append({"sfx": "riser_tension", "time_s": max(0.0, st - 1.5), "gain": 0.34})
-            events.append({"sfx": "bass_boom", "time_s": st, "gain": 0.65})
+        # Transition cue right on scene boundary
+        if idx > 0:
+            if trans == "ShutterFlash":
+                events.append({"sfx": "shutter_click", "time_s": st, "gain": 0.52})
+            elif trans == "PaperSlide":
+                events.append({"sfx": "whoosh_paper", "time_s": st, "gain": 0.56})
+            else:
+                events.append({"sfx": "whoosh_deep", "time_s": st, "gain": 0.54})
+
+        # Mid-scene beat & impact cues
+        if comp in ("Title", "ChapterCard"):
+            if st >= 1.5 and comp == "ChapterCard":
+                events.append({"sfx": "riser_tension", "time_s": max(0.0, st - 1.2), "gain": 0.36})
+            events.append({"sfx": "bass_boom", "time_s": st, "gain": 0.72})
+        elif comp == "StatCounter":
+            events.append({"sfx": "bass_boom", "time_s": st + dur * 0.42, "gain": 0.62})
+            events.append({"sfx": "ui_pop", "time_s": st + 0.18, "gain": 0.45})
         elif comp in ("IllustrationScene", "QuoteCard", "SourceCard") or props.get("imageUrl"):
-            events.append({"sfx": "whoosh_paper", "time_s": st, "gain": 0.50})
+            events.append({"sfx": "whoosh_paper", "time_s": st + 0.04, "gain": 0.45})
             if props.get("imageUrl"):
-                events.append({"sfx": "shutter_click", "time_s": st + 0.08, "gain": 0.42})
-        elif comp in ("StatCounter", "BarRace", "KineticText"):
-            events.append({"sfx": "whoosh_deep", "time_s": st, "gain": 0.44})
-            events.append({"sfx": "ui_pop", "time_s": st + 0.14, "gain": 0.45})
-        else:
-            events.append({"sfx": "whoosh_deep", "time_s": st, "gain": 0.46})
+                events.append({"sfx": "shutter_click", "time_s": st + dur * 0.25, "gain": 0.42})
+            if props.get("scanner") or props.get("redCircle"):
+                events.append({"sfx": "marker_tick", "time_s": st + dur * 0.45, "gain": 0.48})
+        elif comp in ("KineticText", "BarRace", "Timeline", "MapReveal", "DiagramFlow"):
+            events.append({"sfx": "ui_pop", "time_s": st + 0.2, "gain": 0.44})
+            events.append({"sfx": "marker_tick", "time_s": st + dur * 0.48, "gain": 0.44})
     return events
 
 
@@ -270,7 +306,7 @@ def mix_documentary_audio(
     work_dir: str | Path | None = None,
     music_path: str | Path | None = None,
 ) -> Path:
-    """Mix EQ'd voiceover + sidechain-ducked music bed + frame-exact SFX normalized to -14 LUFS."""
+    """Mix EQ'd voiceover + sidechain-ducked driving music bed + frame-exact SFX normalized to -14 LUFS."""
     voice_p = Path(voice_wav)
     out_p = Path(out_wav)
     out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -292,17 +328,15 @@ def mix_documentary_audio(
         music_wav = synthesize_music_bed(total_dur, wdir / "music_bed.wav")
 
     sfx_wav = build_sfx_track(total_dur, plan_sfx_events(scenes_data), wdir / "sfx", wdir / "sfx_track.wav")
-
     raw_mix_wav = wdir / "raw_mix.wav"
 
-    # Step A: EQ/compress voice -> asplit=2 -> sidechain-duck music -> mix voice + ducked music + SFX
     step_a_filter = (
         "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
         "highpass=f=80,equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=3200:t=q:w=1.4:g=2.2,"
         "acompressor=threshold=-18dB:ratio=3:attack=10:release=140,asplit=2[v_sc][v_mix];"
-        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.35[m];"
+        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.34[m];"
         "[m][v_sc]sidechaincompress=threshold=0.04:ratio=6:attack=20:release=400:level_sc=1[duck];"
-        "[2:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.55[sfx];"
+        "[2:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.58[sfx];"
         "[v_mix][duck][sfx]amix=inputs=3:duration=longest:dropout_transition=2:normalize=0[out]"
     )
     try:
@@ -319,7 +353,6 @@ def mix_documentary_audio(
             "-c:a", "pcm_s16le",
             str(raw_mix_wav),
         ])
-        # Step B: Normalize to -14 LUFS and peak-limit cleanly
         _run_ffmpeg([
             "ffmpeg", "-nostdin", "-y",
             "-i", str(raw_mix_wav),

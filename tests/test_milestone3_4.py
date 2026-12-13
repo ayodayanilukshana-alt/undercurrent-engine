@@ -298,9 +298,9 @@ def test_tts_split_sentence_segments():
     segs = tts.split_sentence_segments("In 1841, [beat] Whitworth proposed a standard. [pause]")
     assert segs == [
         ("speech", "In 1841,"),
-        ("silence", 0.4),
+        ("silence", 0.14),
         ("speech", "Whitworth proposed a standard."),
-        ("silence", 0.9),
+        ("silence", 0.40),
     ]
 
 

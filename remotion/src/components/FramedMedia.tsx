@@ -1,5 +1,5 @@
 import React from "react";
-import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { SvgAsset } from "../assets/svgKit";
 import { useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
@@ -7,12 +7,52 @@ import { SmartText } from "./SmartText";
 
 export type CutoutStyle = "auto" | "polaroid" | "torn" | "gallery" | "glass";
 
-function resolveImageSrc(imageUrl: string): string {
+export function resolveImageSrc(imageUrl: string): string {
   if (imageUrl.startsWith("data:") || imageUrl.startsWith("/")) {
     return imageUrl;
   }
   return staticFile(imageUrl);
 }
+
+/**
+ * Full-bleed continuously moving archival backdrop with cinematic color-grade & gradient scrim.
+ */
+export const FullBleedBackdrop: React.FC<{
+  imageUrl?: string;
+  darkness?: number;
+}> = ({ imageUrl, darkness = 0.62 }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  if (!imageUrl) return null;
+
+  const p = interpolate(frame, [0, Math.max(1, durationInFrames)], [0, 1], { extrapolateRight: "clamp" });
+  const zoom = interpolate(p, [0, 1], [1.04, 1.16]);
+  const dx = Math.sin(frame * 0.04) * 12;
+  const dy = Math.cos(frame * 0.03) * 8;
+
+  return (
+    <AbsoluteFill style={{ overflow: "hidden", pointerEvents: "none" }}>
+      <Img
+        src={resolveImageSrc(imageUrl)}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          transform: `scale(${zoom.toFixed(4)}) translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`,
+          filter: theme.world === "vintage_collage" ? "sepia(0.28) contrast(1.12) brightness(0.78)" : "contrast(1.16) saturate(0.85)",
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          background: theme.colors.isDark
+            ? `linear-gradient(180deg, rgba(7,10,16,${Math.min(0.88, darkness + 0.14)}) 0%, rgba(7,10,16,${darkness * 0.72}) 45%, rgba(7,10,16,${Math.min(0.95, darkness + 0.25)}) 100%)`
+            : `linear-gradient(180deg, rgba(234,226,208,${Math.min(0.9, darkness + 0.18)}) 0%, rgba(234,226,208,${darkness}) 50%, rgba(234,226,208,${Math.min(0.94, darkness + 0.24)}) 100%)`,
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
 
 export const TornTapeBadge: React.FC<{ text: string; color?: string }> = ({ text, color }) => {
   const theme = useTheme();
@@ -36,10 +76,17 @@ export const TornTapeBadge: React.FC<{ text: string; color?: string }> = ({ text
   );
 };
 
-export const RedMarkerOval: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const RedMarkerOval: React.FC<{ children: React.ReactNode; delayFrac?: number }> = ({
+  children,
+  delayFrac = 0.42,
+}) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
-  const draw = interpolate(frame, [5, 22], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const { durationInFrames } = useVideoConfig();
+  const startF = Math.round(durationInFrames * delayFrac);
+  const endF = Math.max(startF + 12, Math.round(durationInFrames * Math.min(0.88, delayFrac + 0.28)));
+  const draw = interpolate(frame, [startF, endF], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
   return (
     <div style={{ position: "relative", display: "inline-block", padding: "12px 34px" }}>
       <div style={{ position: "relative", zIndex: 2 }}>{children}</div>
@@ -108,12 +155,14 @@ export const FramedMedia: React.FC<{
             ? "glass"
             : "gallery";
 
-  const kenBurns = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.02, 1.13]);
-  const panX = Math.sin(frame * 0.04) * 8;
-  const sp = spring({ frame, fps, config: { damping: 14, stiffness: 210 } });
-  const sway = styleKind === "polaroid" ? Math.sin(frame * 0.07) * 2.2 : 0;
-  const baseTilt = tiltDeg !== undefined ? tiltDeg : styleKind === "torn" ? -1.4 : styleKind === "polaroid" ? 1.5 : 0;
-  const scanY = interpolate(frame, [4, Math.max(20, durationInFrames * 0.82)], [10, 88], {
+  const kenBurns = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.03, 1.16]);
+  const panX = Math.sin(frame * 0.045) * 10;
+  const sp = spring({ frame: Math.max(0, frame - 4), fps, config: { damping: 13, stiffness: 220 } });
+  const sway = styleKind === "polaroid" ? Math.sin(frame * 0.08) * 2.5 : 0;
+  const baseTilt = tiltDeg !== undefined ? tiltDeg : styleKind === "torn" ? -1.6 : styleKind === "polaroid" ? 1.8 : 0;
+  const scanStart = Math.round(durationInFrames * 0.3);
+  const scanEnd = Math.max(scanStart + 16, Math.round(durationInFrames * 0.85));
+  const scanY = interpolate(frame, [scanStart, scanEnd], [8, 90], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -140,8 +189,9 @@ export const FramedMedia: React.FC<{
         transformOrigin: styleKind === "polaroid" ? "top center" : "center center",
         transform:
           styleKind === "glass"
-            ? `perspective(1100px) rotateY(-4deg) rotate(${(baseTilt + sway).toFixed(2)}deg) scale(${interpolate(sp, [0, 1], [0.92, 1])})`
-            : `rotate(${(baseTilt + sway).toFixed(2)}deg) scale(${interpolate(sp, [0, 1], [0.92, 1])})`,
+            ? `perspective(1100px) rotateY(-4deg) rotate(${(baseTilt + sway).toFixed(2)}deg) scale(${interpolate(sp, [0, 1], [0.88, 1])})`
+            : `rotate(${(baseTilt + sway).toFixed(2)}deg) scale(${interpolate(sp, [0, 1], [0.88, 1])})`,
+        opacity: interpolate(sp, [0, 0.25], [0, 1], { extrapolateRight: "clamp" }),
       }}
     >
       {styleKind === "polaroid" && (
@@ -232,11 +282,15 @@ export const FramedMedia: React.FC<{
               justifyContent: "center",
             }}
           >
-            <SvgAsset asset={fallbackAsset} theme={theme} size={Math.min(280, Math.round(height * 0.65))} draw={interpolate(frame, [0, 20], [0, 1], { extrapolateRight: "clamp" })} />
+            <SvgAsset
+              asset={fallbackAsset}
+              theme={theme}
+              size={Math.min(280, Math.round(height * 0.65))}
+              draw={interpolate(frame, [0, 20], [0, 1], { extrapolateRight: "clamp" })}
+            />
           </div>
         )}
 
-        {/* Spotlight / moody gradient sheen */}
         <div
           style={{
             position: "absolute",
@@ -249,8 +303,7 @@ export const FramedMedia: React.FC<{
           }}
         />
 
-        {/* Sweeping Red Scanner / Magnifier Beam */}
-        {scanner && (
+        {scanner && frame >= scanStart && (
           <div
             style={{
               position: "absolute",

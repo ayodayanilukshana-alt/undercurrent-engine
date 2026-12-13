@@ -132,11 +132,7 @@ export function buildTheme(dnaInput?: StyleDNA, worldOverride?: VisualWorldKind)
   const danger = preset.danger;
   const muted = ensureReadableText(dna.palette.muted, bg);
 
-  const cardSurface = usePresetColors
-    ? preset.cardSurface
-    : dark
-      ? "#121826"
-      : "#FFFDF8";
+  const cardSurface = usePresetColors ? preset.cardSurface : dark ? "#121826" : "#FFFDF8";
   const cardInk = ensureReadableText(usePresetColors ? preset.cardInk : ink, cardSurface);
   const cardMuted = ensureReadableText(muted, cardSurface);
   const cardBorder = hexWithAlpha(cardInk, dark ? 0.22 : 0.25);
@@ -198,29 +194,39 @@ export function useTheme(): ResolvedTheme {
   return useContext(ThemeContext);
 }
 
+// Deterministic floating dust/bokeh seeds (no Math.random())
+const DUST_PARTICLES = Array.from({ length: 14 }, (_, i) => ({
+  x0: (i * 149) % 1920,
+  y0: (i * 97 + 60) % 1080,
+  r: 2 + (i % 4) * 1.4,
+  vx: ((i % 3) - 1) * 0.9 + 0.5,
+  vy: -0.6 - (i % 5) * 0.25,
+  phase: i * 0.7,
+}));
+
 /**
- * Cinema Background + Volumetric Lighting + Animated Film Grain + Edge Vignette.
+ * Cinema Background + Volumetric Lighting + Floating Bokeh Dust + Animated Film Grain + Edge Vignette.
  */
 export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermarkText = "UNDERCURRENT" }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
   const { colors, world } = theme;
   const gridCol = hexWithAlpha(colors.ink, colors.isDark ? 0.065 : 0.08);
-  const accentGlow = hexWithAlpha(colors.accent1, world === "gallery_spotlight" ? 0.24 : 0.16);
-  const driftX = (frame * 0.75) % 52;
-  const driftY = (frame * 0.35) % 52;
-  const wmShift = interpolate(frame % 240, [0, 240], [60, -140]);
-  const grainOffsetX = (frame * 37) % 128;
-  const grainOffsetY = (frame * 53) % 128;
-  const spotSweep = Math.sin(frame * 0.04) * 90;
+  const accentGlow = hexWithAlpha(colors.accent1, world === "gallery_spotlight" ? 0.26 : 0.16);
+  const driftX = (frame * 1.1) % 52;
+  const driftY = (frame * 0.55) % 52;
+  const wmShift = interpolate(frame % 240, [0, 240], [80, -180]);
+  const grainOffsetX = (frame * 41) % 128;
+  const grainOffsetY = (frame * 67) % 128;
+  const spotSweep = Math.sin(frame * 0.055) * 110;
 
   return (
     <AbsoluteFill style={{ backgroundColor: colors.bg, overflow: "hidden" }}>
-      {/* 1. World-specific surface pattern */}
       {world === "vintage_collage" && (
         <AbsoluteFill
           style={{
-            backgroundImage: `linear-gradient(to right, rgba(14,116,144,0.12) 1.5px, transparent 1.5px), linear-gradient(to bottom, rgba(14,116,144,0.12) 1.5px, transparent 1.5px)`,
+            backgroundImage:
+              "linear-gradient(to right, rgba(14,116,144,0.12) 1.5px, transparent 1.5px), linear-gradient(to bottom, rgba(14,116,144,0.12) 1.5px, transparent 1.5px)",
             backgroundSize: "52px 52px",
             backgroundPosition: `${driftX}px ${driftY}px`,
           }}
@@ -238,20 +244,20 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
       {(world === "gallery_spotlight" || world === "editorial_luxury") && (
         <AbsoluteFill
           style={{
-            backgroundImage: `radial-gradient(${hexWithAlpha(colors.ink, 0.09)} 1.6px, transparent 1.6px)`,
+            backgroundImage: `radial-gradient(${hexWithAlpha(colors.ink, 0.095)} 1.6px, transparent 1.6px)`,
             backgroundSize: "38px 38px",
             backgroundPosition: `${driftX * 0.5}px ${driftY * 0.5}px`,
           }}
         />
       )}
 
-      {/* 2. Overhead Volumetric Spotlight Cone (gallery_spotlight) or Marble Rim Glow (editorial_luxury / tactical) */}
+      {/* Overhead Volumetric Spotlight Cone or Marble Rim Glow */}
       {world === "gallery_spotlight" ? (
         <div
           style={{
             position: "absolute",
             inset: 0,
-            background: `radial-gradient(ellipse 68% 72% at ${50 + spotSweep * 0.05}% 18%, ${accentGlow}, transparent 68%)`,
+            background: `radial-gradient(ellipse 68% 72% at ${50 + spotSweep * 0.06}% 16%, ${accentGlow}, transparent 70%)`,
             pointerEvents: "none",
           }}
         />
@@ -261,8 +267,8 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
             position: "absolute",
             top: -220,
             right: -180 + spotSweep,
-            width: 820,
-            height: 820,
+            width: 840,
+            height: 840,
             borderRadius: "50%",
             background: `radial-gradient(circle, ${accentGlow} 0%, transparent 68%)`,
             filter: "blur(38px)",
@@ -271,17 +277,17 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
         />
       )}
 
-      {/* 3. Giant Drifting Semi-Transparent Watermark Typography for Z-Depth */}
+      {/* Giant Drifting Semi-Transparent Watermark Typography */}
       <div
         style={{
           position: "absolute",
           top: 90,
-          left: -120,
+          left: -140,
           fontFamily: theme.fonts.display,
-          fontSize: 220,
+          fontSize: 224,
           fontWeight: 900,
           color: "transparent",
-          WebkitTextStroke: `2.5px ${hexWithAlpha(colors.ink, colors.isDark ? 0.08 : 0.07)}`,
+          WebkitTextStroke: `2.5px ${hexWithAlpha(colors.ink, colors.isDark ? 0.085 : 0.075)}`,
           whiteSpace: "nowrap",
           transform: `translateX(${wmShift}px)`,
           letterSpacing: -5,
@@ -291,7 +297,17 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
         {watermarkText} • {watermarkText}
       </div>
 
-      {/* 4. Editorial Viewfinder / Architectural Corner Brackets */}
+      {/* Subtle Floating Cinematic Dust / Bokeh Particles */}
+      <svg width="1920" height="1080" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+        {DUST_PARTICLES.map((p, idx) => {
+          const cx = (p.x0 + frame * p.vx + 1920) % 1920;
+          const cy = (p.y0 + frame * p.vy + 1080) % 1080;
+          const op = (0.14 + 0.1 * Math.sin(frame * 0.08 + p.phase)) * (colors.isDark ? 1 : 0.55);
+          return <circle key={idx} cx={cx} cy={cy} r={p.r} fill={idx % 3 === 0 ? colors.accent1 : colors.ink} opacity={op} />;
+        })}
+      </svg>
+
+      {/* Corner Viewfinder Brackets */}
       {[
         { top: 44, left: 44, borderTop: `3px solid ${hexWithAlpha(colors.accent1, 0.55)}`, borderLeft: `3px solid ${hexWithAlpha(colors.accent1, 0.55)}` },
         { top: 44, right: 44, borderTop: `3px solid ${hexWithAlpha(colors.accent1, 0.55)}`, borderRight: `3px solid ${hexWithAlpha(colors.accent1, 0.55)}` },
@@ -301,17 +317,8 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
         <div key={idx} style={{ position: "absolute", width: 32, height: 32, pointerEvents: "none", ...pos }} />
       ))}
 
-      {/* 5. Deterministic Procedural Film Grain Overlay */}
-      <svg
-        width="1920"
-        height="1080"
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: colors.isDark ? 0.055 : 0.045,
-          pointerEvents: "none",
-        }}
-      >
+      {/* Deterministic Animated Film Grain */}
+      <svg width="1920" height="1080" style={{ position: "absolute", inset: 0, opacity: colors.isDark ? 0.065 : 0.05, pointerEvents: "none" }}>
         <defs>
           <pattern id="uc-grain" width="96" height="96" patternUnits="userSpaceOnUse" patternTransform={`translate(${grainOffsetX}, ${grainOffsetY})`}>
             <circle cx="12" cy="18" r="1.1" fill={colors.ink} />
@@ -325,11 +332,11 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
         <rect width="1920" height="1080" fill="url(#uc-grain)" />
       </svg>
 
-      {/* 6. Cinematic Edge Vignette */}
+      {/* Edge Vignette */}
       <AbsoluteFill
         style={{
           background: colors.isDark
-            ? "radial-gradient(ellipse at center, transparent 54%, rgba(0,0,0,0.62) 100%)"
+            ? "radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,0.64) 100%)"
             : "radial-gradient(ellipse at center, transparent 58%, rgba(20,16,12,0.22) 100%)",
           pointerEvents: "none",
         }}
@@ -339,37 +346,47 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
 };
 
 /**
- * Continuous 3D CSS Perspective Camera Rig (NEVER static!).
+ * Continuous 3D Perspective Camera with Mid-Scene Punch-In Zoom & Damped Impact Shake.
  */
-export const CameraRig: React.FC<{ sceneIndex?: number; children: React.ReactNode }> = ({
+export const CameraRig: React.FC<{ sceneIndex?: number; impact?: boolean; children: React.ReactNode }> = ({
   sceneIndex = 0,
+  impact = false,
   children,
 }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
-  const p = durationInFrames > 1 ? interpolate(frame, [0, durationInFrames - 1], [0, 1], { extrapolateRight: "clamp" }) : 0;
+  const dur = Math.max(2, durationInFrames);
+  const p = interpolate(frame, [0, dur - 1], [0, 1], { extrapolateRight: "clamp" });
+
+  // Continuous drift + mid-scene dynamic punch-in zoom (+7.5% at 45-55% of scene!)
+  const baseScale = interpolate(p, [0, 1], [1.0, 1.045]);
+  const punchIn = interpolate(p, [0.35, 0.50, 0.85, 1.0], [0, 0.065, 0.08, 0.085], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: Easing.inOut(Easing.cubic),
+  });
+  const scale = baseScale + punchIn;
 
   const dir = sceneIndex % 2 === 0 ? 1 : -1;
-  let scale = interpolate(p, [0, 1], [1.0, 1.045]);
-  let rotY = Math.sin(p * Math.PI) * 1.4 * dir;
-  let rotX = Math.cos(p * Math.PI * 0.8) * 0.9;
-  let tx = 0;
-  let ty = Math.sin(frame * 0.08 + sceneIndex) * 4;
+  let rotY = Math.sin(p * Math.PI) * 1.8 * dir;
+  let rotX = Math.cos(p * Math.PI * 0.85) * 1.1;
+  let tx = Math.sin(p * Math.PI) * -14 * dir;
+  let ty = Math.sin(frame * 0.09 + sceneIndex) * 4.5;
 
   if (theme.camera === "pan-drift" || theme.world === "dark_tactical_ui") {
-    tx = interpolate(p, [0, 1], [14 * dir, -14 * dir]);
-    rotY = interpolate(p, [0, 1], [-1.8 * dir, 1.4 * dir]);
-  } else if (theme.camera === "parallax" || theme.world === "editorial_luxury") {
-    scale = interpolate(p, [0, 1], [1.04, 1.0]);
-    tx = Math.sin(p * Math.PI) * -16 * dir;
-    rotY = Math.cos(p * Math.PI) * 1.6 * dir;
+    tx = interpolate(p, [0, 1], [18 * dir, -18 * dir]);
+    rotY = interpolate(p, [0, 1], [-2.1 * dir, 1.7 * dir]);
   }
+
+  // Micro camera-shake impulse on impact beats (4-6px damped spring)
+  const shakeX = impact && frame < 9 ? Math.sin(frame * 3.6) * (9 - frame) * 0.65 : 0;
+  const shakeY = impact && frame < 9 ? Math.cos(frame * 4.1) * (9 - frame) * 0.45 : 0;
 
   return (
     <AbsoluteFill
       style={{
-        transform: `perspective(1200px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${scale.toFixed(4)}) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`,
+        transform: `perspective(1400px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale(${scale.toFixed(4)}) translate3d(${(tx + shakeX).toFixed(2)}px, ${(ty + shakeY).toFixed(2)}px, 0)`,
         transformOrigin: "center center",
       }}
     >
@@ -391,22 +408,22 @@ export const CardFrame: React.FC<{
     world === "vintage_collage"
       ? `3px solid ${colors.cardInk}`
       : world === "dark_tactical_ui"
-        ? `2.5px solid ${hexWithAlpha(colors.accent2, 0.5)}`
+        ? `2.5px solid ${hexWithAlpha(colors.accent2, 0.55)}`
         : world === "editorial_luxury"
-          ? `2px solid ${hexWithAlpha(colors.accent1, 0.55)}`
-          : `2px solid ${hexWithAlpha(colors.accent1, 0.4)}`;
+          ? `2px solid ${hexWithAlpha(colors.accent1, 0.58)}`
+          : `2px solid ${hexWithAlpha(colors.accent1, 0.44)}`;
 
   return (
     <div
       style={{
-        backgroundColor: world === "dark_tactical_ui" ? hexWithAlpha(colors.cardSurface, 0.86) : colors.cardSurface,
+        backgroundColor: world === "dark_tactical_ui" ? hexWithAlpha(colors.cardSurface, 0.84) : colors.cardSurface,
         color: colors.cardInk,
         border,
         borderLeft: accentBar ? `10px solid ${colors.accent1}` : border,
         borderRadius: theme.radius,
         boxShadow:
           world === "dark_tactical_ui"
-            ? `0 26px 65px rgba(0,0,0,0.55), 0 0 36px ${hexWithAlpha(colors.accent2, 0.16)}`
+            ? `0 26px 65px rgba(0,0,0,0.55), 0 0 36px ${hexWithAlpha(colors.accent2, 0.18)}`
             : world === "vintage_collage"
               ? "0 24px 55px rgba(22,20,16,0.22)"
               : "0 30px 72px rgba(0,0,0,0.55)",

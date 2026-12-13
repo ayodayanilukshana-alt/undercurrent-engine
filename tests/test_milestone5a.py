@@ -94,9 +94,25 @@ def test_remotion_components_static_guardrails():
         assert "Math.random" not in txt, f"{f.name} uses Math.random"
         assert "Date.now" not in txt, f"{f.name} uses Date.now"
         assert "http://" not in txt and "https://" not in txt, f"{f.name} references external URL"
+        assert "[{claim_id}]" not in txt and "[{sourceId}]" not in txt, f"{f.name} renders raw internal ledger ID"
+        assert "SOURCE {sourceId" not in txt, f"{f.name} renders raw SOURCE ID"
         for m in re.finditer(r"fontSize\s*:\s*(\d+)", txt):
             size = int(m.group(1))
             assert size >= 40, f"{f.name} has fontSize {size} < 40"
+
+
+def test_transitions_and_showcase_no_debug_ids():
+    tr_txt = Path("remotion/src/components/Transitions.tsx").read_text(encoding="utf-8")
+    for name in ("WhipPan", "ZoomThrough", "ShutterFlash", "PaperSlide"):
+        assert f"export const {name}" in tr_txt
+
+    props = json.loads(Path("remotion/test/sample_props.json").read_text(encoding="utf-8"))
+    transitions = {sc["props"].get("transition") for sc in props["scenes_data"]["scenes"]}
+    assert transitions == {"WhipPan", "ZoomThrough", "ShutterFlash", "PaperSlide"}
+    for sc in props["scenes_data"]["scenes"]:
+        if sc["component"] in ("QuoteCard", "StatCounter", "SourceCard"):
+            assert sc["props"].get("citation"), f"{sc['id']} missing human-readable citation"
+            assert "sourceId" not in sc["props"] and "claim_id" not in sc["props"]
 
 
 def test_showcase_covers_all_4_visual_worlds():
@@ -106,6 +122,7 @@ def test_showcase_covers_all_4_visual_worlds():
 
 
 def test_audio_sfx_procedural_pack_and_cues(tmp_path):
+    assert "marker_tick" in audio_sfx.SFX_NAMES
     sfx_paths = audio_sfx.synthesize_sfx_pack(tmp_path / "sfx")
     assert set(sfx_paths.keys()) == set(audio_sfx.SFX_NAMES)
     for p in sfx_paths.values():

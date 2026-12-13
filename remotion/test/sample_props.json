@@ -49,6 +49,7 @@
         "component": "Title",
         "props": {
           "worldOverride": "gallery_spotlight",
+          "transition": "ZoomThrough",
           "number": 1,
           "kicker": "THE QUIET STANDARD",
           "text": "Why Every Sheet in Your Printer Is A4",
@@ -67,6 +68,7 @@
         "component": "KineticText",
         "props": {
           "worldOverride": "gallery_spotlight",
+          "transition": "WhipPan",
           "text": "Fold one sheet in half and its proportions never change.",
           "emphasisWords": ["half", "proportions", "never"],
           "style": "highlight",
@@ -84,6 +86,8 @@
         "component": "IllustrationScene",
         "props": {
           "worldOverride": "gallery_spotlight",
+          "transition": "ShutterFlash",
+          "mechanic": "a4_fold",
           "title": "The Square Root of Two Secret",
           "caption": "Every cut preserves the exact 1 : √2 aspect ratio.",
           "scanner": true,
@@ -105,6 +109,7 @@
         "component": "ChapterCard",
         "props": {
           "worldOverride": "vintage_collage",
+          "transition": "PaperSlide",
           "number": 1,
           "text": "A Letter in Göttingen",
           "subtitle": "1786: Georg Christoph Lichtenberg writes to Johann Beckmann.",
@@ -121,10 +126,11 @@
         "component": "QuoteCard",
         "props": {
           "worldOverride": "vintage_collage",
+          "transition": "ShutterFlash",
           "text": "The shape stays geometrically similar every single time the sheet is folded.",
           "attribution": "Georg Christoph Lichtenberg",
           "year": "1786",
-          "sourceId": "s1",
+          "citation": "Letter to Johann Beckmann (1786)",
           "watermark": "MANUSCRIPT"
         },
         "narration_ids": ["n005"]
@@ -138,8 +144,10 @@
         "component": "Timeline",
         "props": {
           "worldOverride": "vintage_collage",
+          "transition": "WhipPan",
           "title": "From Curiosity to Global Rule",
           "highlight": 2,
+          "citation": "DIN 476 (1922) -> ISO 216 (1975)",
           "watermark": "TIMELINE",
           "events": [
             { "date": "1786", "label": "Lichtenberg defines √2" },
@@ -158,6 +166,7 @@
         "component": "MapReveal",
         "props": {
           "worldOverride": "dark_tactical_ui",
+          "transition": "ZoomThrough",
           "title": "Adoption Across Five Continents",
           "regionIds": ["germany", "europe", "uk", "india", "australia"],
           "route": ["berlin", "london", "mumbai"],
@@ -175,6 +184,7 @@
         "component": "DiagramFlow",
         "props": {
           "worldOverride": "dark_tactical_ui",
+          "transition": "WhipPan",
           "title": "One Square Meter, Zero Trim Waste",
           "watermark": "SYSTEM",
           "nodes": [
@@ -199,12 +209,13 @@
         "component": "StatCounter",
         "props": {
           "worldOverride": "editorial_luxury",
+          "transition": "ShutterFlash",
           "label": "ISO 216 Standard A4 Height",
           "from": 0,
           "to": 297,
           "unit": "mm (× 210 mm)",
           "comparison": "Exact area: 1/16th of a square meter",
-          "claim_id": "c1",
+          "citation": "ISO 216 · DIN 476 (1922)",
           "redCircle": true,
           "watermark": "297 MM"
         },
@@ -219,8 +230,10 @@
         "component": "BarRace",
         "props": {
           "worldOverride": "editorial_luxury",
+          "transition": "PaperSlide",
           "title": "Global Standard Paper Share",
           "unit": "%",
+          "citation": "ISO Member Nation Adoption Survey",
           "watermark": "ADOPTION",
           "series": [
             { "label": "ISO 216 (A4)", "value": 94, "highlight": true },
@@ -238,10 +251,11 @@
         "component": "SourceCard",
         "props": {
           "worldOverride": "editorial_luxury",
-          "sourceId": "s2",
+          "transition": "ShutterFlash",
           "date": "1922 / 1975",
           "text": "DIN 476 & ISO 216: Writing paper and printed matter — Trimmed A and B series.",
           "attribution": "Deutsches Institut für Normung & ISO",
+          "citation": "ISO 216 · DIN 476 (1922)",
           "scanner": true,
           "watermark": "SOURCE"
         },
