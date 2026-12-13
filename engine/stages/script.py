@@ -1,4 +1,4 @@
-"""Stage 4: Documentary outline, narration script, and retention repair audit."""
+"""Stage 4: Documentary outline, chapter-by-chapter narration script, and retention repair audit."""
 import json
 import re
 
@@ -20,8 +20,9 @@ from stages.common import (
     ts_log,
 )
 
-MIN_WORDS = 1050
+MIN_WORDS = 1150
 MAX_WORDS = 2400
+MIN_CHAPTER_WORDS = 140
 VALID_EMOTIONS = {"calm", "curious", "tense", "wry", "awed", "grave"}
 
 
@@ -47,7 +48,14 @@ def _validate_outline(raw) -> dict:
     return data
 
 
-def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) -> list[dict]:
+def _validate_sentences(
+    raw,
+    ledger: dict,
+    *,
+    min_words: int,
+    max_words: int,
+    default_chapter: int | None = None,
+) -> list[dict]:
     try:
         data = parse_llm_json(raw)
     except Exception as exc:
@@ -65,10 +73,10 @@ def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) ->
     for idx, item in enumerate(data):
         if not isinstance(item, dict):
             raise ValueError(f"sentence_{idx}_not_dict")
-        sid = str(item.get("id") or "").strip()
+        sid = str(item.get("id") or "").strip() or f"tmp_{idx + 1:03d}"
+        while sid in seen_ids:
+            sid = f"{sid}_{idx}"
         text = str(item.get("text") or "").strip()
-        if not sid or sid in seen_ids:
-            raise ValueError(f"missing_or_duplicate_id:{sid or idx}")
         if not text:
             raise ValueError(f"empty_text:{sid}")
         seen_ids.add(sid)
@@ -79,12 +87,13 @@ def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) ->
         emotion = str(item.get("emotion") or "calm").lower()
         if emotion not in VALID_EMOTIONS:
             emotion = "calm"
+        ch_num = default_chapter if default_chapter is not None else int(item.get("chapter") or 1)
         normalized.append({
             "id": sid,
             "text": text,
             "factual": factual,
             "claim_id": claim_id if factual else None,
-            "chapter": int(item.get("chapter") or 1),
+            "chapter": ch_num,
             "emotion": emotion,
             "visual_hint": str(item.get("visual_hint") or "")[:120],
         })
@@ -98,11 +107,15 @@ def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) ->
     return normalized
 
 
+def _renumber_sentences(sentences: list[dict]) -> list[dict]:
+    """Assign clean sequential n001, n002, ... IDs after merging chapters."""
+    return [{**s, "id": f"n{idx:03d}"} for idx, s in enumerate(sentences, start=1)]
+
+
 def _split_long_text(text: str, max_words: int = 26) -> list[str]:
     words = [w for w in text.split() if w]
     if len(words) <= max_words:
         return [text]
-    # Split on clause punctuation near the midpoint if both halves remain >= 4 words.
     candidates = [m.start() + 1 for m in re.finditer(r"[;—:,.]", text)]
     mid = len(text) // 2
     candidates.sort(key=lambda pos: abs(pos - mid))
@@ -135,6 +148,61 @@ def cleanup_sentences(sentences: list[dict], ledger: dict) -> list[dict]:
     return out
 
 
+def _select_chapter_claims(ch: dict, ledger_summary: list[dict], ch_idx: int, total_chapters: int) -> list[dict]:
+    by_id = {c["id"]: c for c in ledger_summary}
+    picked: list[dict] = []
+    seen: set[str] = set()
+    for cid in ch.get("claim_ids") or []:
+        if cid in by_id and cid not in seen:
+            picked.append(by_id[cid])
+            seen.add(cid)
+    # Also ensure an even slice of ledger claims so each chapter has rich factual material
+    n = len(ledger_summary)
+    if n > 0 and total_chapters > 0:
+        span = max(6, (n + total_chapters - 1) // total_chapters)
+        start = min(max(0, ch_idx * span), max(0, n - span))
+        for c in ledger_summary[start : start + span]:
+            if c["id"] not in seen:
+                picked.append(c)
+                seen.add(c["id"])
+    return picked
+
+
+def _build_chapter_prompt(
+    script_tmpl: str,
+    *,
+    chapter: dict,
+    ch_idx: int,
+    total_chapters: int,
+    assigned_claims: list[dict],
+    ledger_index: list[dict],
+    prev_tail: list[dict],
+    voice_rules: str,
+    lang: str,
+    chapter_target_words: int,
+    extra_note: str = "",
+) -> str:
+    base = fill_prompt(
+        script_tmpl,
+        outline=chapter,
+        ledger=assigned_claims,
+        voice_rules=voice_rules,
+        language=lang,
+        target_words=chapter_target_words,
+    )
+    prev_text = [s.get("text", "") for s in prev_tail[-2:]] if prev_tail else []
+    chapter_header = (
+        f"\nCHAPTER_SCOPE: Chapter {ch_idx + 1} of {total_chapters} "
+        f"(write ONLY this chapter, aiming for {chapter_target_words} spoken words; minimum {MIN_CHAPTER_WORDS} words).\n"
+        f"CHAPTER_NUMBER: {chapter.get('n', ch_idx + 1)}\n"
+        f"PREVIOUS_CHAPTER_LAST_2_SENTENCES: {json.dumps(prev_text, ensure_ascii=False)}\n"
+        f"FULL_LEDGER_INDEX: {json.dumps(ledger_index, ensure_ascii=False)}\n"
+    )
+    if extra_note:
+        chapter_header += f"EXPANSION_NOTE: {extra_note}\n"
+    return base + chapter_header
+
+
 def run(job: dict, ctx: StageContext) -> StageResult:
     if not job.get("topic_json"):
         raise ValueError("script stage requires topic_json")
@@ -162,14 +230,15 @@ def run(job: dict, ctx: StageContext) -> StageResult:
     lang = str(channel.get("language") or "en")
 
     target_minutes = max(8, min(15, int(round(float(topic.get("target_minutes") or 10)))))
-    target_words = target_minutes * 150
-    min_words = min(MIN_WORDS, int(round(target_words * 0.85)))
-    max_words = max(MAX_WORDS, int(round(target_words * 1.15)))
+    target_words = max(1250, target_minutes * 150)
+    min_words = MIN_WORDS
+    max_words = max(MAX_WORDS, int(round(target_words * 1.25)))
 
     ledger_summary = [
         {"id": c["id"], "type": c.get("type"), "text": c["text"]}
         for c in ledger["claims"]
     ]
+    ledger_index = [{"id": c["id"], "text": c["text"][:140]} for c in ledger["claims"]]
 
     # 1. Outline
     outline_prompt = fill_prompt(
@@ -188,36 +257,117 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     res_outline = ctx.router.run("script_outline", outline_prompt, validate=val_outline)
     outline = outline_holder["value"]
-    ts_log(f"script: outline ready ({len(outline['chapters'])} chapters, target_words={target_words})")
+    chapters = list(outline["chapters"])
+    ts_log(f"script: outline ready ({len(chapters)} chapters, target_words={target_words})")
 
-    # 2. Draft
-    draft_prompt = fill_prompt(
-        load_prompt("script"),
-        outline=outline,
-        ledger=ledger_summary,
-        voice_rules=voice_rules,
-        language=lang,
-        target_words=target_words,
-    )
-    draft_holder: dict = {}
+    # 2. Chapter-by-chapter script draft (eliminates single-call LLM brevity bias)
+    script_tmpl = load_prompt("script")
+    chapter_target_words = max(220, int(round(target_words / len(chapters))))
+    chapter_slices: list[list[dict]] = []
+    draft_models: list[str] = []
 
-    def val_draft(raw) -> bool:
-        draft_holder["value"] = _validate_sentences(raw, ledger, min_words=min_words, max_words=max_words)
-        return True
+    for ch_idx, ch in enumerate(chapters):
+        ch_num = int(ch.get("n") or (ch_idx + 1))
+        assigned = _select_chapter_claims(ch, ledger_summary, ch_idx, len(chapters))
+        prev_tail = chapter_slices[-1][-2:] if chapter_slices else []
+        ch_prompt = _build_chapter_prompt(
+            script_tmpl,
+            chapter=ch,
+            ch_idx=ch_idx,
+            total_chapters=len(chapters),
+            assigned_claims=assigned,
+            ledger_index=ledger_index,
+            prev_tail=prev_tail,
+            voice_rules=voice_rules,
+            lang=lang,
+            chapter_target_words=chapter_target_words,
+        )
+        ch_max_words = max(650, int(chapter_target_words * 2.4))
+        ch_holder: dict = {}
 
-    res_draft = ctx.router.run("script_draft", draft_prompt, validate=val_draft)
-    draft_sentences = draft_holder["value"]
-    ts_log(f"script: draft ready ({len(draft_sentences)} sentences, {count_spoken_words(draft_sentences)} words)")
+        def _val_ch(raw, _ch=ch_num, _maxw=ch_max_words) -> bool:
+            ch_holder["sents"] = _validate_sentences(
+                raw,
+                ledger,
+                min_words=MIN_CHAPTER_WORDS,
+                max_words=_maxw,
+                default_chapter=_ch,
+            )
+            return True
 
-    # 3. Retention repair (non-fatal if all models fail: keep validated draft + deterministic cleanup)
+        res_ch = ctx.router.run("script_draft", ch_prompt, validate=_val_ch)
+        ch_sents = ch_holder["sents"]
+        chapter_slices.append(ch_sents)
+        draft_models.append(res_ch["model"])
+        ts_log(
+            f"script: chapter {ch_idx + 1}/{len(chapters)} drafted "
+            f"({len(ch_sents)} sentences, {count_spoken_words(ch_sents)} words via {res_ch['model']})"
+        )
+
+    merged = _renumber_sentences([s for sl in chapter_slices for s in sl])
+    wc = count_spoken_words(merged)
+
+    # 3. Targeted expansion pass on the 2 shortest chapters if still below 1,150 words
+    if wc < MIN_WORDS and chapter_slices:
+        used_cids = {s.get("claim_id") for s in merged if s.get("claim_id")}
+        unused_claims = [c for c in ledger_summary if c["id"] not in used_cids] or ledger_summary[:12]
+        shortest = sorted(range(len(chapter_slices)), key=lambda idx: count_spoken_words(chapter_slices[idx]))[:2]
+        ts_log(f"script: total word_count={wc} < {MIN_WORDS}; expanding shortest chapters {[i + 1 for i in shortest]}")
+
+        for ch_idx in shortest:
+            ch = chapters[ch_idx]
+            ch_num = int(ch.get("n") or (ch_idx + 1))
+            cur_words = count_spoken_words(chapter_slices[ch_idx])
+            exp_target = max(cur_words + 180, chapter_target_words + 120)
+            exp_min = cur_words + 90
+            prev_tail = chapter_slices[ch_idx - 1][-2:] if ch_idx > 0 else []
+            exp_prompt = _build_chapter_prompt(
+                script_tmpl,
+                chapter=ch,
+                ch_idx=ch_idx,
+                total_chapters=len(chapters),
+                assigned_claims=unused_claims[:12] + _select_chapter_claims(ch, ledger_summary, ch_idx, len(chapters)),
+                ledger_index=ledger_index,
+                prev_tail=prev_tail,
+                voice_rules=voice_rules,
+                lang=lang,
+                chapter_target_words=exp_target,
+                extra_note=f"Expand this chapter with deeper concrete detail from the unused verified claims so this chapter reaches ~{exp_target} words.",
+            )
+            exp_holder: dict = {}
+
+            def _val_exp(raw, _ch=ch_num, _minw=exp_min) -> bool:
+                exp_holder["sents"] = _validate_sentences(
+                    raw,
+                    ledger,
+                    min_words=_minw,
+                    max_words=max(750, exp_target * 2),
+                    default_chapter=_ch,
+                )
+                return True
+
+            try:
+                res_exp = ctx.router.run("script_draft", exp_prompt, validate=_val_exp)
+                chapter_slices[ch_idx] = exp_holder["sents"]
+                draft_models.append(res_exp["model"])
+                ts_log(f"script: expanded chapter {ch_idx + 1} -> {count_spoken_words(chapter_slices[ch_idx])} words")
+            except Exception as exc:
+                ts_log(f"[WARN] script expansion on chapter {ch_idx + 1} skipped ({str(exc)[:140]})")
+
+        merged = _renumber_sentences([s for sl in chapter_slices for s in sl])
+        wc = count_spoken_words(merged)
+
+    ts_log(f"script: merged chapters total={wc} words ({len(merged)} sentences)")
+
+    # 4. Lightweight non-fatal retention repair
     repair_prompt = (
         load_prompt("script_repair").strip()
         + "\n\nTARGET_WORDS: "
-        + f"{target_words} (must stay between {min_words} and {max_words} words)\n"
+        + f"{wc} (must stay between {min_words} and {max_words} words)\n"
         + "VALID_LEDGER_IDS: "
         + json.dumps([c["id"] for c in ledger["claims"]])
         + "\nSCRIPT: "
-        + json.dumps(draft_sentences, ensure_ascii=False)
+        + json.dumps(merged, ensure_ascii=False)
     )
     repaired_holder: dict = {}
 
@@ -227,11 +377,11 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     try:
         res_repair = ctx.router.run("script_draft", repair_prompt, validate=val_repair)
-        final_sentences = repaired_holder["value"]
+        final_sentences = _renumber_sentences(repaired_holder["value"])
         repair_model = res_repair["model"]
     except Exception as exc:
         ts_log(f"[WARN] script_repair failed ({str(exc)[:180]}); keeping validated script_draft")
-        final_sentences = cleanup_sentences(draft_sentences, ledger)
+        final_sentences = cleanup_sentences(merged, ledger)
         repair_model = "deterministic_fallback"
 
     wc = count_spoken_words(final_sentences)
@@ -246,7 +396,7 @@ def run(job: dict, ctx: StageContext) -> StageResult:
         "sentences": final_sentences,
         "models": {
             "outline": res_outline["model"],
-            "draft": res_draft["model"],
+            "draft": draft_models[0] if len(set(draft_models)) == 1 else ",".join(sorted(set(draft_models))),
             "repair": repair_model,
         },
     }

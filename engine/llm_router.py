@@ -13,7 +13,6 @@ log = logging.getLogger("undercurrent.llm_router")
 
 RATIO = {
     "nemotron-3.5-super-vl": 0.001,
-    "mimo-v2.5": 0.05,
     "nemotron-3-ultra": 0.05,
     "nemotron-3.5-lightning": 0.05,
     "muse-spark-1.2": 0.05,
@@ -21,8 +20,10 @@ RATIO = {
     "mimo-v2.6-flash": 0.1,
     "muse-ember": 0.1,
     "deepseek-v4-flash": 0.1,
+    "minimax-m3.1-flash": 0.15,
     "deepseek-v4.1-flash-1017": 0.19,
     "qwen3.7-max": 0.2,
+    "mimo-v2.5-pro": 0.25,
     "qwen3.8-max": 0.3,
     "mimo-v2.6-pro": 0.3,
     "deepseek-v4.1-flash": 0.3,
@@ -40,16 +41,16 @@ RATIO = {
 MAX_ZERO_RATIO = 0.3
 
 CHAINS = {  # task -> (zero_spend chain, quality chain)
-    "topic_discovery":    (["deepseek-v4-flash", "mimo-v2.5", "qwen3.7-plus"], ["deepseek-v4-pro", "claude-sonnet-5", "mimo-v2.6-pro"]),
-    "claim_extraction":   (["deepseek-v4-flash", "mimo-v2.5", "nemotron-3-ultra"], ["deepseek-v4-pro", "claude-haiku-4-5"]),
-    "claim_verification": (["mimo-v2.6-pro", "deepseek-v4.1-flash", "nemotron-3-ultra"], ["claude-sonnet-5", "deepseek-v4-pro"]),
+    "topic_discovery":    (["deepseek-v4-flash", "mimo-v2.6-flash", "minimax-m3.1-flash"], ["deepseek-v4-pro", "claude-sonnet-5", "mimo-v2.6-pro"]),
+    "claim_extraction":   (["deepseek-v4-flash", "deepseek-v4.1-flash-1017", "mimo-v2.6-flash"], ["deepseek-v4-pro", "claude-haiku-4-5"]),
+    "claim_verification": (["mimo-v2.6-pro", "deepseek-v4.1-flash", "mimo-v2.5-pro"], ["claude-sonnet-5", "deepseek-v4-pro"]),
     "script_outline":     (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash"], ["claude-sonnet-5", "deepseek-v4.1-flash"]),
-    "script_draft":       (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
-    "scene_json":         (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "script_draft":       (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5-pro", "deepseek-v4.1-flash-1017", "minimax-m3.1-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "scene_json":         (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash", "mimo-v2.6-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
     "style_dna_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
     "visual_qc_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
-    "seo_packaging":      (["mimo-v2.5", "deepseek-v4-flash", "qwen3.7-plus"], ["mimo-v2.6-pro", "claude-sonnet-5"]),
-    "translation":        (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5"], ["claude-sonnet-5", "deepseek-v4.1-flash"]),
+    "seo_packaging":      (["deepseek-v4-flash", "mimo-v2.6-flash", "minimax-m3.1-flash"], ["mimo-v2.6-pro", "claude-sonnet-5"]),
+    "translation":        (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5-pro"], ["claude-sonnet-5", "deepseek-v4.1-flash"]),
     "code_repair":        (["deepseek-v4.1-flash", "mimo-v2.6-pro"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
 }
 

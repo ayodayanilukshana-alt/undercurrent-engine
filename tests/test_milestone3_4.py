@@ -381,16 +381,17 @@ def test_tts_3layer_falls_back_on_edge_connection_closed(monkeypatch, tmp_path):
 def test_zero_spend_chains_only_confirmed_live_models():
     from llm_router import CHAINS
     confirmed_live = {
-        "mimo-v2.5",
-        "nemotron-3-ultra",
         "nemotron-3.5-super-vl",
-        "qwen3.7-plus",
         "deepseek-v4-flash",
         "deepseek-v4.1-flash",
+        "deepseek-v4.1-flash-1017",
         "mimo-v2.6-pro",
+        "mimo-v2.6-flash",
+        "mimo-v2.5-pro",
+        "minimax-m3.1-flash",
     }
     for task, (z_chain, _q_chain) in CHAINS.items():
-        for removed in ("hy4flash", "qwen3.7-max", "qwen3.8-max"):
+        for removed in ("hy4flash", "qwen3.7-max", "qwen3.8-max", "mimo-v2.5"):
             assert removed not in z_chain
         assert z_chain[0] != "nemotron-3-ultra", f"{task} puts slow nemotron-3-ultra first"
         assert set(z_chain) <= confirmed_live, f"{task} zero_spend has unconfirmed model: {z_chain}"
@@ -480,8 +481,11 @@ def test_script_repair_failure_keeps_validated_draft(tmp_path):
             })
         if "Audit this script for retention" in prompt:
             raise RuntimeError("all repair models unavailable")
-        if "HARD RULES:" in prompt:
-            return json.dumps(sentences)
+        if "CHAPTER_NUMBER:" in prompt:
+            import re
+            ch_n = int(re.search(r"CHAPTER_NUMBER:\s*(\d+)", prompt).group(1))
+            slices = [sentences[:37], sentences[37:74], sentences[74:]]
+            return json.dumps(slices[ch_n - 1])
         raise AssertionError("unexpected prompt")
 
     ctx = StageContext(
@@ -504,7 +508,86 @@ def test_script_repair_failure_keeps_validated_draft(tmp_path):
     assert saved["models"]["repair"] == "deterministic_fallback"
     ids = [s["id"] for s in saved["sentences"]]
     assert "n001" in ids and "n001a" in ids
-    assert saved["word_count"] >= 1050
+    assert saved["word_count"] >= 1150
+
+
+def test_script_chapter_by_chapter_merge_and_expansion(tmp_path):
+    db = _setup_db()
+    job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)
+    store = _FakeStorage()
+    (tmp_path / job_id).mkdir(parents=True, exist_ok=True)
+    channel = db.execute("SELECT * FROM channels WHERE slug = ?", ["the-quiet-standard"])[0]
+
+    seen_tails = []
+    expanded_chapters = []
+
+    def _make_sents(ch_n: int, count: int, prefix: str):
+        out = []
+        for i in range(1, count + 1):
+            factual = i % 2 == 1
+            out.append({
+                "id": f"x{i}",
+                "text": (
+                    f"Chapter {ch_n} {prefix} evidence {i} confirms Whitworth unified British workshops in 1841."
+                    if factual
+                    else f"Chapter {ch_n} {prefix} line {i} explains why engineers rejected mismatched threads across towns."
+                ),
+                "factual": factual,
+                "claim_id": f"c{((ch_n * 5 + i) % 40) + 1}" if factual else None,
+                "chapter": ch_n,
+                "emotion": "curious",
+                "visual_hint": "workshop cutaway",
+            })
+        return out
+
+    def stub_call(model, prompt):
+        import re
+        if "REQUIRED STRUCTURE:" in prompt:
+            return json.dumps({
+                "title_working": "Chapter Merge & Expansion Test",
+                "chapters": [
+                    {"n": k, "name": f"Ch {k}", "question": "Q?", "reveal": "R!", "claim_ids": [f"c{k}"], "target_seconds": 95, "interrupts": ["stat"]}
+                    for k in range(1, 7)
+                ],
+                "loops": [{"opens_in": 1, "pays_off_in": 6}],
+            })
+        if "Audit this script for retention" in prompt:
+            payload = json.loads(prompt.split("SCRIPT:", 1)[1].strip())
+            return json.dumps(payload)
+        if "CHAPTER_NUMBER:" in prompt:
+            ch_n = int(re.search(r"CHAPTER_NUMBER:\s*(\d+)", prompt).group(1))
+            tail_str = re.search(r"PREVIOUS_CHAPTER_LAST_2_SENTENCES:\s*(\[.*?\])", prompt).group(1)
+            seen_tails.append((ch_n, json.loads(tail_str)))
+            if "EXPANSION_NOTE:" in prompt:
+                expanded_chapters.append(ch_n)
+                return json.dumps(_make_sents(ch_n, 32, "expanded"))
+            # Initial pass deliberately short on ch 1..6 (150*2 + 175*4 = 1000 < 1150) to trigger targeted expansion
+            cnt = 12 if ch_n in (1, 2) else 14
+            return json.dumps(_make_sents(ch_n, cnt, "draft"))
+        raise AssertionError("unexpected prompt")
+
+    ctx = StageContext(
+        db=db,
+        storage=store,
+        router=LLMRouter("zero_spend", call=stub_call),
+        channel=channel,
+        work_dir=tmp_path / job_id,
+        job_tag=f"job-{job_id}",
+    )
+    from stages.common import save_json_artifact
+    save_json_artifact(ctx, job_id, "ledger", "ledger.json", {"claims": _sample_claims(45)})
+    job = db.execute("SELECT * FROM jobs WHERE id = ?", [job_id])[0]
+    job["topic_json"] = json.dumps({"topic": "Whitworth Threads", "angle": "Hidden industrial standard", "target_minutes": 10})
+
+    res = script.run(job, ctx)
+    assert res.next_state == "tts"
+    # Chapter 1 received empty tail; Chapter 2 received last 2 sentences of Chapter 1
+    assert seen_tails[0] == (1, [])
+    assert seen_tails[1][0] == 2 and len(seen_tails[1][1]) == 2
+    assert expanded_chapters == [1, 2]
+    saved = json.loads(store.files[(f"job-{job_id}", "script.json")].decode("utf-8"))
+    assert [s["id"] for s in saved["sentences"]] == [f"n{i:03d}" for i in range(1, len(saved["sentences"]) + 1)]
+    assert 1200 <= saved["word_count"] <= 2250
 
 
 def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
@@ -583,7 +666,12 @@ def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
                 ],
                 "loops": [{"opens_in": 1, "pays_off_in": 3}],
             })
-        if "HARD RULES:" in prompt or "Audit this script for retention" in prompt:
+        if "CHAPTER_NUMBER:" in prompt:
+            import re
+            ch_n = int(re.search(r"CHAPTER_NUMBER:\s*(\d+)", prompt).group(1))
+            slices = [sentences[:37], sentences[37:74], sentences[74:]]
+            return json.dumps(slices[ch_n - 1])
+        if "Audit this script for retention" in prompt:
             return json.dumps(sentences)
         raise AssertionError(f"Unexpected prompt: {prompt[:120]}")
 
