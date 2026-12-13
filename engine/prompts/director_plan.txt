@@ -1,0 +1,55 @@
+You are the Senior Documentary Editor & Visual Director for a continuous 2.5D/3D archival documentary.
+Plan ONE cohesive chapter as a continuous gliding camera world (NO robotic slide-deck cuts!).
+
+CHAPTER: {chapter_index} | DURATION_S: {duration_s} | LOOK: {look_name}
+NARRATION_SENTENCES (with exact start_s/end_s):
+{sentences}
+
+WORD_TIMESTAMPS (use exact spoken word seconds for impact hits):
+{words_sample}
+
+AVAILABLE_ASSETS (use ONLY these exact local paths & aspects):
+{assets_manifest}
+
+GRAMMAR BANK (rotate; NEVER repeat the same beat type twice in a row):
+- date_card (TypewriterStamp with year/place & stamp slam)
+- hero_print (ArchivalPrint dropping onto stage with typewriter label + optional red pen circle)
+- document_highlight (DocumentHighlight zoom with translucent red highlighter sweep & margin note)
+- animated_map (AnimatedMap camera fly-in with glowing country highlight, RouteLine & PulseMarker)
+- broll_video (BrollVideo muted real footage clip with dark grade & redaction badge; ONLY if videos[] non-empty)
+- custom_svg (CustomSVGStage bespoke animated 2D vector mechanism/gears/plane/diagram)
+- red_string_board (multiple ArchivalPrint cards connected by RedStringBoard sagging threads)
+- metric_callout (MetricCallout rolling big number with stamp/hit)
+- timeline_track (TimelineTrack horizontal dated milestone strip)
+- stamp_finale (ArchivalPrint/Headline verdict Stamp slam with impact shake)
+
+RULES:
+1. Beats must be 2.5s–6.5s each and cover 0.0 to {duration_s} contiguously with ZERO empty gaps.
+2. Place elements at spread-out world coordinates inside a 5200x3200 world (e.g., (960,540), (2200,620), (3400,760), (2800,1850), (1500,1950)) so CameraWorld glides smoothly between them.
+3. For every major reveal/impact/glide, add an entry in sfx_cues using ONLY valid SFX names:
+   ["whoosh_deep","whoosh_paper","shutter_click","ui_pop","bass_boom","riser_tension","marker_tick","key_click","carriage_bell","pen_scratch","string_pull","pin_tack","stamp_slam","film_flash","map_burst"].
+4. Output ONLY valid JSON:
+{
+  "world": {"w": 5200, "h": 3200},
+  "cam_keys": [{"t": 0.0, "x": 960, "y": 540, "z": 1.0, "r": 0.0, "rx": 1.0, "ry": -0.6}],
+  "beats": [
+    {
+      "id": "b01",
+      "type": "date_card",
+      "start_s": 0.0,
+      "end_s": 4.2,
+      "world_x": 960,
+      "world_y": 540,
+      "headline": "...",
+      "kicker": "...",
+      "stamp": "...",
+      "asset_src": "",
+      "asset_aspect": 1.45,
+      "highlight_phrase": "",
+      "margin_note": "",
+      "citation": "",
+      "metric": {"from": 0, "to": 1925, "unit": ""}
+    }
+  ],
+  "sfx_cues": [{"t": 0.1, "sfx": "key_click", "gain_db": -16}]
+}

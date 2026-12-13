@@ -18,7 +18,7 @@ from stages.common import (
     ts_log,
 )
 
-FFMPEG_TIMEOUT_S = 300
+FFMPEG_TIMEOUT_S = 600
 
 
 def _probe_final_mp4(mp4_path: Path) -> dict:
@@ -123,7 +123,17 @@ def run(job: dict, ctx: StageContext) -> StageResult:
             "-i",
             str(mix_wav),
             "-c:v",
-            "copy",
+            "libx264",
+            "-crf",
+            "24",
+            "-maxrate",
+            "4500k",
+            "-bufsize",
+            "9000k",
+            "-preset",
+            "medium",
+            "-pix_fmt",
+            "yuv420p",
             "-c:a",
             "aac",
             "-b:a",

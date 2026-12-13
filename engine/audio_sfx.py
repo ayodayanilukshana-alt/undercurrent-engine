@@ -15,6 +15,15 @@ SFX_NAMES = (
     "bass_boom",
     "riser_tension",
     "marker_tick",
+    "key_click",
+    "carriage_bell",
+    "pen_scratch",
+    "string_pull",
+    "pin_tack",
+    "stamp_slam",
+    "film_flash",
+    "map_burst",
+    "projector_bed",
 )
 
 
@@ -73,6 +82,13 @@ def _lowpass(x: np.ndarray, alpha: float) -> np.ndarray:
 
 def _highpass(x: np.ndarray, alpha: float) -> np.ndarray:
     return x - _lowpass(x, alpha)
+
+
+def _bandpass(x: np.ndarray, lo: float, hi: float, sr: int = SAMPLE_RATE) -> np.ndarray:
+    spec = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), 1.0 / sr)
+    spec[(freqs < lo) | (freqs > hi)] = 0.0
+    return np.fft.irfft(spec, len(x))
 
 
 def synthesize_sfx_pack(out_dir: str | Path, sr: int = SAMPLE_RATE) -> dict[str, Path]:
@@ -141,6 +157,73 @@ def synthesize_sfx_pack(out_dir: str | Path, sr: int = SAMPLE_RATE) -> dict[str,
     scrib_env = np.sin(np.pi * (t / 0.22)) * (0.6 + 0.4 * np.sin(2 * np.pi * 42 * t))
     tick = np.sin(2 * np.pi * 1320 * t) * np.exp(-t * 85.0)
     paths["marker_tick"] = _write_mono_wav(out / "marker_tick.wav", 0.45 * scribble * scrib_env + 0.35 * tick, sr)
+
+    # 8. key_click (0.09s): mechanical typewriter clack + thud
+    n = int(0.09 * sr)
+    t = np.linspace(0.0, 0.09, n, endpoint=False)
+    clack = _bandpass(rng.standard_normal(n), 1500.0, 7000.0, sr) * np.exp(-t * 120.0)
+    thud = np.sin(2 * np.pi * 1050.0 * t) * np.exp(-t * 90.0) * 0.45 + np.sin(2 * np.pi * 180.0 * t) * np.exp(-t * 60.0) * 0.55
+    paths["key_click"] = _write_mono_wav(out / "key_click.wav", 0.65 * np.tanh(clack + thud), sr)
+
+    # 9. carriage_bell (0.65s): typewriter carriage zip + bright brass bell
+    n = int(0.65 * sr)
+    t = np.linspace(0.0, 0.65, n, endpoint=False)
+    zz = _bandpass(rng.standard_normal(n), 800.0, 4000.0, sr) * (np.sin(2 * np.pi * 38.0 * t) > 0.2) * np.exp(-t * 3.0) * 0.4
+    bell = (np.sin(2 * np.pi * 2093.0 * t) + 0.5 * np.sin(2 * np.pi * 4186.0 * t)) * np.exp(-t * 6.0)
+    paths["carriage_bell"] = _write_mono_wav(out / "carriage_bell.wav", 0.55 * (bell * 0.85 + zz), sr)
+
+    # 10. pen_scratch (0.48s): tactile red pen circle / underline stroke
+    n = int(0.48 * sr)
+    t = np.linspace(0.0, 0.48, n, endpoint=False)
+    mod = 0.6 + 0.4 * np.abs(np.sin(2 * np.pi * 7.0 * t))
+    pen = _bandpass(rng.standard_normal(n), 2500.0, 8000.0, sr) * mod * (np.sin(np.pi * t / 0.48) ** 0.6)
+    paths["pen_scratch"] = _write_mono_wav(out / "pen_scratch.wav", 0.62 * np.tanh(pen), sr)
+
+    # 11. string_pull (0.45s): taut thread stretched across evidence pins
+    n = int(0.45 * sr)
+    t = np.linspace(0.0, 0.45, n, endpoint=False)
+    f_str = 600.0 + 900.0 * (t / 0.45)
+    ph = 2.0 * np.pi * np.cumsum(f_str) / sr
+    s_snd = 0.25 * np.sin(ph) * np.sin(np.pi * t / 0.45) + _bandpass(rng.standard_normal(n), 3000.0, 9000.0, sr) * np.sin(np.pi * t / 0.45) * 0.55
+    paths["string_pull"] = _write_mono_wav(out / "string_pull.wav", 0.6 * np.tanh(s_snd), sr)
+
+    # 12. pin_tack (0.12s): sharp corkboard pin push
+    n = int(0.12 * sr)
+    t = np.linspace(0.0, 0.12, n, endpoint=False)
+    pin = np.sin(2 * np.pi * 3100.0 * t) * np.exp(-t * 70.0) + _bandpass(rng.standard_normal(n), 2000.0, 8000.0, sr) * np.exp(-t * 200.0)
+    paths["pin_tack"] = _write_mono_wav(out / "pin_tack.wav", 0.58 * np.tanh(pin), sr)
+
+    # 13. stamp_slam (0.45s): heavy inked rubber stamp impact
+    n = int(0.45 * sr)
+    t = np.linspace(0.0, 0.45, n, endpoint=False)
+    f_st = 70.0 + 160.0 * np.exp(-t * 40.0)
+    ph = 2.0 * np.pi * np.cumsum(f_st) / sr
+    st = np.sin(ph) * np.exp(-t * 14.0) + 0.7 * _bandpass(rng.standard_normal(n), 300.0, 3000.0, sr) * np.exp(-t * 60.0)
+    paths["stamp_slam"] = _write_mono_wav(out / "stamp_slam.wav", 0.75 * np.tanh(st), sr)
+
+    # 14. film_flash (0.55s): warm burn flash transition swell
+    n = int(0.55 * sr)
+    t = np.linspace(0.0, 0.55, n, endpoint=False)
+    fl = _bandpass(rng.standard_normal(n), 500.0, 8000.0, sr) * ((t / 0.55) ** 2.4)
+    paths["film_flash"] = _write_mono_wav(out / "film_flash.wav", 0.58 * np.tanh(fl), sr)
+
+    # 15. map_burst (0.65s): low archival map pin / flash burst
+    n = int(0.65 * sr)
+    t = np.linspace(0.0, 0.65, n, endpoint=False)
+    f_mb = 60.0 + 140.0 * np.exp(-t * 25.0)
+    ph = 2.0 * np.pi * np.cumsum(f_mb) / sr
+    mb = np.sin(ph) * np.exp(-t * 6.0) + 0.55 * _bandpass(rng.standard_normal(n), 300.0, 6000.0, sr) * np.exp(-t * 9.0)
+    paths["map_burst"] = _write_mono_wav(out / "map_burst.wav", 0.68 * np.tanh(mb), sr)
+
+    # 16. projector_bed (2.0s): subtle 18 Hz mechanical projector loop texture
+    n = int(2.0 * sr)
+    t = np.linspace(0.0, 2.0, n, endpoint=False)
+    clat = np.zeros_like(t)
+    step = int(sr / 18)
+    for idx in range(0, len(t) - 400, step):
+        clat[idx : idx + 400] += _bandpass(rng.standard_normal(400), 1500.0, 6000.0, sr) * np.exp(-np.arange(400) / 60.0) * 0.5
+    hum = 0.14 * np.sin(2 * np.pi * 50.0 * t) + 0.05 * _bandpass(rng.standard_normal(n), 100.0, 2000.0, sr)
+    paths["projector_bed"] = _write_mono_wav(out / "projector_bed.wav", 0.35 * np.tanh(clat + hum), sr)
 
     return paths
 
@@ -298,38 +381,8 @@ def build_sfx_track(duration_s: float, events: list[dict], sfx_dir: Path, out_wa
     return _write_mono_wav(out_wav, np.tanh(buf), sr)
 
 
-def mix_documentary_audio(
-    voice_wav: str | Path,
-    scenes_data: dict,
-    out_wav: str | Path,
-    *,
-    work_dir: str | Path | None = None,
-    music_path: str | Path | None = None,
-) -> Path:
-    """Mix EQ'd voiceover + sidechain-ducked driving music bed + frame-exact SFX normalized to -14 LUFS."""
-    voice_p = Path(voice_wav)
-    out_p = Path(out_wav)
-    out_p.parent.mkdir(parents=True, exist_ok=True)
-    wdir = Path(work_dir) if work_dir else out_p.parent / "_audio_work"
-    wdir.mkdir(parents=True, exist_ok=True)
-
-    dur_str = subprocess.check_output(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(voice_p)],
-        stdin=subprocess.DEVNULL,
-        text=True,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    ).strip()
-    scenes_end = max((float(s.get("end_s") or 0.0) for s in (scenes_data.get("scenes") or [])), default=0.0)
-    total_dur = max(float(dur_str), scenes_end, 1.0)
-
-    if music_path and Path(music_path).is_file():
-        music_wav = Path(music_path)
-    else:
-        music_wav = synthesize_music_bed(total_dur, wdir / "music_bed.wav")
-
-    sfx_wav = build_sfx_track(total_dur, plan_sfx_events(scenes_data), wdir / "sfx", wdir / "sfx_track.wav")
+def _mix_tracks(voice_p: Path, music_wav: Path, sfx_wav: Path, out_p: Path, total_dur: float, wdir: Path) -> Path:
     raw_mix_wav = wdir / "raw_mix.wav"
-
     step_a_filter = (
         "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
         "highpass=f=80,equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=3200:t=q:w=1.4:g=2.2,"
@@ -384,3 +437,81 @@ def mix_documentary_audio(
             str(out_p),
         ])
     return out_p
+
+
+def mix_documentary_audio(
+    voice_wav: str | Path,
+    scenes_data: dict,
+    out_wav: str | Path,
+    *,
+    work_dir: str | Path | None = None,
+    music_path: str | Path | None = None,
+) -> Path:
+    """Mix EQ'd voiceover + sidechain-ducked driving music bed + frame-exact SFX normalized to -14 LUFS."""
+    voice_p = Path(voice_wav)
+    out_p = Path(out_wav)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    wdir = Path(work_dir) if work_dir else out_p.parent / "_audio_work"
+    wdir.mkdir(parents=True, exist_ok=True)
+
+    dur_str = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(voice_p)],
+        stdin=subprocess.DEVNULL,
+        text=True,
+        timeout=SUBPROCESS_TIMEOUT_S,
+    ).strip()
+    scenes_end = max((float(s.get("end_s") or 0.0) for s in (scenes_data.get("scenes") or [])), default=0.0)
+    total_dur = max(float(dur_str), scenes_end, 1.0)
+
+    music_wav = Path(music_path) if (music_path and Path(music_path).is_file()) else synthesize_music_bed(total_dur, wdir / "music_bed.wav")
+    sfx_wav = build_sfx_track(total_dur, plan_sfx_events(scenes_data), wdir / "sfx", wdir / "sfx_track.wav")
+    return _mix_tracks(voice_p, music_wav, sfx_wav, out_p, total_dur, wdir)
+
+
+def mix_with_cues(
+    voice_wav: str | Path,
+    sfx_cues: list[dict],
+    out_wav: str | Path,
+    *,
+    look: str = "vintage_dossier",
+    duration_s: float | None = None,
+    work_dir: str | Path | None = None,
+    music_path: str | Path | None = None,
+) -> Path:
+    """Mix voiceover + frame-exact sfx_cues.json ({t, sfx, gain_db?}) + underscore normalized to -14 LUFS."""
+    voice_p = Path(voice_wav)
+    out_p = Path(out_wav)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    wdir = Path(work_dir) if work_dir else out_p.parent / "_audio_cues"
+    wdir.mkdir(parents=True, exist_ok=True)
+
+    dur_str = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(voice_p)],
+        stdin=subprocess.DEVNULL,
+        text=True,
+        timeout=SUBPROCESS_TIMEOUT_S,
+    ).strip()
+    cue_max = max((float(c.get("t") or 0.0) + 1.0 for c in sfx_cues), default=0.0)
+    total_dur = max(float(dur_str), float(duration_s or 0.0), cue_max, 1.0)
+
+    events: list[dict] = []
+    for c in sfx_cues:
+        sfx_name = str(c.get("sfx") or "").strip()
+        if sfx_name not in SFX_NAMES:
+            continue
+        if "gain_db" in c:
+            gain = float(min(1.0, max(0.08, 10.0 ** (float(c["gain_db"]) / 20.0))))
+        else:
+            gain = float(c.get("gain", 0.55))
+        events.append({"sfx": sfx_name, "time_s": max(0.0, float(c.get("t") or 0.0)), "gain": gain})
+
+    if look == "vintage_dossier":
+        # Subtle projector loop pulses every 2.0s underneath
+        t_cur = 0.0
+        while t_cur < total_dur - 0.5:
+            events.append({"sfx": "projector_bed", "time_s": t_cur, "gain": 0.14})
+            t_cur += 2.0
+
+    music_wav = Path(music_path) if (music_path and Path(music_path).is_file()) else synthesize_music_bed(total_dur, wdir / "music_bed.wav")
+    sfx_wav = build_sfx_track(total_dur, events, wdir / "sfx", wdir / "sfx_track.wav")
+    return _mix_tracks(voice_p, music_wav, sfx_wav, out_p, total_dur, wdir)

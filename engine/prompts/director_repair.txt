@@ -1,0 +1,12 @@
+Fix all TypeScript compilation errors in this Remotion component `remotion/src/generated/Chapter_{chapter_index}.tsx`.
+
+COMPILER ERRORS:
+{tsc_errors}
+
+BROKEN TSX SOURCE:
+{tsx_code}
+
+ALLOWED IMPORTS ONLY: "react", "remotion", "../toolkit".
+Keep `export const Chapter_{chapter_index}: React.FC<{{ startS?: number }}>` and `export default Chapter_{chapter_index};`.
+Ensure `CAM` keyframe `t` values are strictly increasing numbers.
+Return ONLY valid JSON: {"tsx": "<fixed complete TypeScript file>"}

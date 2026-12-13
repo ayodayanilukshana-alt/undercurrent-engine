@@ -47,6 +47,8 @@ CHAINS = {  # task -> (zero_spend chain, quality chain)
     "script_outline":     (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash"], ["claude-sonnet-5", "deepseek-v4.1-flash"]),
     "script_draft":       (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5-pro", "deepseek-v4.1-flash-1017", "minimax-m3.1-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
     "scene_json":         (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash", "mimo-v2.6-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "director_plan":      (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash", "mimo-v2.6-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "director_code":      (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash", "mimo-v2.6-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
     "style_dna_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
     "visual_qc_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
     "seo_packaging":      (["deepseek-v4-flash", "mimo-v2.6-flash", "minimax-m3.1-flash"], ["mimo-v2.6-pro", "claude-sonnet-5"]),
@@ -57,6 +59,8 @@ CHAINS = {  # task -> (zero_spend chain, quality chain)
 TASK_MAX_TOKENS = {
     "script_draft": 12000,
     "scene_json": 12000,
+    "director_plan": 8192,
+    "director_code": 16000,
     "translation": 12000,
     "claim_extraction": 8192,
     "claim_verification": 8192,
