@@ -1,6 +1,7 @@
 """Task-to-model router with fallback chains, live Relay /v1/models discovery, and $0 Gemini overflow.
 Costs are Relay ratios (x multiplier). Zero-spend mode never selects a model above MAX_ZERO_RATIO."""
 from dataclasses import dataclass
+import datetime
 import json
 import logging
 import os
@@ -12,9 +13,11 @@ log = logging.getLogger("undercurrent.llm_router")
 
 RATIO = {
     "nemotron-3.5-super-vl": 0.001,
+    "mimo-v2.5": 0.05,
     "nemotron-3-ultra": 0.05,
     "nemotron-3.5-lightning": 0.05,
     "muse-spark-1.2": 0.05,
+    "qwen3.7-plus": 0.1,
     "mimo-v2.6-flash": 0.1,
     "muse-ember": 0.1,
     "deepseek-v4-flash": 0.1,
@@ -37,21 +40,28 @@ RATIO = {
 MAX_ZERO_RATIO = 0.3
 
 CHAINS = {  # task -> (zero_spend chain, quality chain)
-    "topic_discovery":    (["deepseek-v4-flash", "mimo-v2.6-flash", "nemotron-3.5-lightning"], ["qwen3.8-max", "deepseek-v4-pro", "claude-sonnet-5"]),
-    "claim_extraction":   (["nemotron-3-ultra", "deepseek-v4-flash", "mimo-v2.6-flash"], ["deepseek-v4-pro", "claude-haiku-4-5"]),
+    "topic_discovery":    (["deepseek-v4-flash", "qwen3.7-plus", "mimo-v2.5"], ["qwen3.8-max", "deepseek-v4-pro", "claude-sonnet-5"]),
+    "claim_extraction":   (["nemotron-3-ultra", "deepseek-v4-flash", "mimo-v2.5"], ["deepseek-v4-pro", "claude-haiku-4-5"]),
     "claim_verification": (["nemotron-3-ultra", "qwen3.7-max", "mimo-v2.6-pro"], ["claude-sonnet-5", "deepseek-v4-pro"]),
     "script_outline":     (["qwen3.7-max", "mimo-v2.6-pro", "deepseek-v4.1-flash"], ["claude-sonnet-5", "qwen3.8-max"]),
     "script_draft":       (["qwen3.8-max", "mimo-v2.6-pro", "deepseek-v4.1-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
     "scene_json":         (["qwen3.8-max", "mimo-v2.6-pro", "qwen3.7-max"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
     "style_dna_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
     "visual_qc_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
-    "seo_packaging":      (["mimo-v2.6-flash", "deepseek-v4-flash", "qwen3.7-max"], ["qwen3.8-max", "claude-sonnet-5"]),
+    "seo_packaging":      (["mimo-v2.5", "qwen3.7-plus", "deepseek-v4-flash"], ["qwen3.8-max", "claude-sonnet-5"]),
     "translation":        (["qwen3.7-max", "mimo-v2.6-pro", "deepseek-v4.1-flash"], ["claude-sonnet-5", "qwen3.8-max"]),
     "code_repair":        (["qwen3.8-max", "mimo-v2.6-pro"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
 }
 
 DEFAULT_RELAY_BASE_URL = "https://api.relaymodels.com/v1"
 GEMINI_FREE_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite")
+LLM_TIMEOUT = (15, 120)
+MODELS_TIMEOUT = (10, 30)
+
+
+def _ts_log(msg: str) -> None:
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+    print(f"[{ts}Z] {msg}", flush=True)
 
 
 class RouterError(Exception):
@@ -114,7 +124,7 @@ def _match_live_model(target: str, live_ids: list[str]) -> str | None:
     return None
 
 
-def call_gemini_free(prompt: str | list[dict], *, temperature: float = 0.25, timeout: float = 80.0) -> tuple[str, str] | None:
+def call_gemini_free(prompt: str | list[dict], *, temperature: float = 0.25, timeout=LLM_TIMEOUT) -> tuple[str, str] | None:
     """Free Google AI Studio REST overflow fallback (ratio 0.0) when Relay chains are exhausted."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -141,17 +151,22 @@ def call_gemini_free(prompt: str | list[dict], *, temperature: float = 0.25, tim
         }
         if sys_parts:
             body["systemInstruction"] = {"parts": [{"text": "\n".join(sys_parts)}]}
+        t0 = time.monotonic()
         try:
             r = requests.post(url, json=body, timeout=timeout)
+            elapsed = time.monotonic() - t0
             if r.status_code != 200:
+                _ts_log(f"llm overflow gemini:{model} HTTP {r.status_code} ({elapsed:.1f}s)")
                 continue
             data = r.json()
             parts = (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
             txt = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict)).strip()
             if txt:
+                _ts_log(f"llm overflow gemini:{model} ok ({elapsed:.1f}s, {len(txt)} chars)")
                 return f"gemini-free:{model}", txt
         except Exception as e:
-            log.warning("Direct Gemini free fallback (%s) error: %s", model, str(e)[:120])
+            elapsed = time.monotonic() - t0
+            _ts_log(f"llm overflow gemini:{model} error ({elapsed:.1f}s): {str(e)[:120]}")
     return None
 
 
@@ -162,7 +177,7 @@ class RelayClient:
         self,
         api_key: str | None = None,
         base_url: str | None = None,
-        timeout: float = 120.0,
+        timeout=LLM_TIMEOUT,
         temperature: float = 0.25,
         max_tokens: int = 8192,
     ):
@@ -193,10 +208,10 @@ class RelayClient:
             r = requests.get(
                 f"{self.base_url}/models",
                 headers={"Authorization": f"Bearer {key}"},
-                timeout=min(20.0, self.timeout),
+                timeout=MODELS_TIMEOUT,
             )
             if r.status_code != 200:
-                log.warning("Relay /v1/models returned HTTP %d", r.status_code)
+                _ts_log(f"Relay /v1/models returned HTTP {r.status_code}")
                 self._live_models = []
                 return self._live_models
             data = r.json()
@@ -204,10 +219,10 @@ class RelayClient:
             ids = [str(m.get("id") or m) for m in (items or []) if (isinstance(m, dict) and m.get("id")) or isinstance(m, str)]
             self._live_models = ids
             if ids:
-                print(f"Relay /v1/models ({len(ids)} total, first 30): {ids[:30]}")
+                _ts_log(f"Relay /v1/models ({len(ids)} total, first 30): {ids[:30]}")
             return self._live_models
         except Exception as e:
-            log.warning("Relay /v1/models lookup failed: %s", str(e)[:160])
+            _ts_log(f"Relay /v1/models lookup failed: {str(e)[:160]}")
             self._live_models = []
             return self._live_models
 
@@ -229,7 +244,6 @@ class RelayClient:
         if resolved:
             return resolved
 
-        # None of the hardcoded IDs exist in /v1/models: pick cheapest available known models from /v1/models
         if task.endswith("_vision"):
             return []
 
@@ -263,33 +277,25 @@ class RelayClient:
             payload["response_format"] = {"type": "json_object"}
 
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-        last_err: Exception | None = None
-        for attempt in range(2):
-            try:
-                r = requests.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=headers,
-                    json=payload,
-                    timeout=self.timeout,
-                )
-                if r.status_code in (400, 422) and "response_format" in payload:
-                    payload.pop("response_format", None)
-                    continue
-                if 400 <= r.status_code < 500 and r.status_code != 429:
-                    raise RouterError(f"Relay HTTP {r.status_code} for {model}: {r.text[:240]}")
-                r.raise_for_status()
-                data = r.json()
-                txt = str(data["choices"][0]["message"]["content"] or "").strip()
-                if not txt:
-                    raise RouterError(f"Empty response content from {model}")
-                return txt
-            except RouterError:
-                raise
-            except Exception as e:
-                last_err = e
-                if attempt == 0:
-                    time.sleep(2.0)
-        raise RouterError(f"Relay call failed for {model}: {last_err}")
+        # Only retry locally on 400/422 to strip response_format; 429/5xx/timeout immediately fall back to next model.
+        for _ in range(2):
+            r = requests.post(
+                f"{self.base_url}/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=self.timeout,
+            )
+            if r.status_code in (400, 422) and "response_format" in payload:
+                payload.pop("response_format", None)
+                continue
+            if r.status_code >= 400:
+                raise RouterError(f"Relay HTTP {r.status_code} for {model}: {r.text[:240]}")
+            data = r.json()
+            txt = str(data["choices"][0]["message"]["content"] or "").strip()
+            if not txt:
+                raise RouterError(f"Empty response content from {model}")
+            return txt
+        raise RouterError(f"Relay call failed for {model}")
 
 
 class LLMRouter:
@@ -328,26 +334,38 @@ class LLMRouter:
             effective_chain = base_chain
 
         errors = []
-        for model in effective_chain[: self.max_attempts]:
+        for idx, model in enumerate(effective_chain[: self.max_attempts], start=1):
+            t0 = time.monotonic()
+            _ts_log(f"llm task={task} model={model} attempt={idx} start")
             try:
                 out = self.call(model, prompt)
+                elapsed = time.monotonic() - t0
                 if validate(out):
                     self.spent_ratio += _ratio_for(model)
+                    _ts_log(f"llm task={task} model={model} attempt={idx} ok ({elapsed:.1f}s)")
                     return {"model": model, "output": out, "attempts": len(errors) + 1}
+                _ts_log(f"llm task={task} model={model} attempt={idx} validation_failed ({elapsed:.1f}s)")
                 errors.append((model, "validation_failed"))
             except Exception as e:
+                elapsed = time.monotonic() - t0
+                _ts_log(f"llm task={task} model={model} attempt={idx} error ({elapsed:.1f}s): {str(e)[:160]}")
                 errors.append((model, repr(e)))
 
-        # Free Google AI Studio overflow fallback when running with real RelayClient (never for injected test stubs)
         if not self._injected_call and not task.endswith("_vision"):
+            t0 = time.monotonic()
+            _ts_log(f"llm task={task} trying gemini-free overflow")
             gem = call_gemini_free(prompt)
             if gem is not None:
                 gem_model, gem_out = gem
+                elapsed = time.monotonic() - t0
                 try:
                     if validate(gem_out):
+                        _ts_log(f"llm task={task} model={gem_model} ok ({elapsed:.1f}s)")
                         return {"model": gem_model, "output": gem_out, "attempts": len(errors) + 1}
+                    _ts_log(f"llm task={task} model={gem_model} validation_failed ({elapsed:.1f}s)")
                     errors.append((gem_model, "validation_failed"))
                 except Exception as e:
+                    _ts_log(f"llm task={task} model={gem_model} error ({elapsed:.1f}s): {str(e)[:160]}")
                     errors.append((gem_model, repr(e)))
 
         raise RouterError(f"all models failed for {task}: {errors}")

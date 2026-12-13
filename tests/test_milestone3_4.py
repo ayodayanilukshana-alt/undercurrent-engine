@@ -304,6 +304,53 @@ def test_tts_split_sentence_segments():
     ]
 
 
+def test_tts_gemini_circuit_breaker_trips_after_two_failures(monkeypatch, tmp_path):
+    monkeypatch.setenv("GEMINI_TTS_DELAY_S", "0")
+    gem_calls = []
+    edge_calls = []
+
+    def fail_gemini(text, lang, voice, out_wav):
+        gem_calls.append(text)
+        return False, "http_429"
+
+    def ok_edge(text, lang, out_wav):
+        edge_calls.append(text)
+        _write_tiny_wav(out_wav, 0.2)
+        return "en-US-AndrewMultilingualNeural(+0%)"
+
+    monkeypatch.setattr(tts, "call_gemini_tts", fail_gemini)
+    monkeypatch.setattr(tts, "call_edge_tts", ok_edge)
+    monkeypatch.setattr(tts, "_concat_wavs", lambda wavs, out_wav: _write_tiny_wav(out_wav, 0.2))
+    monkeypatch.setattr(tts, "probe_duration", lambda p: 0.2)
+
+    sentences = [{"id": f"n{i}", "text": f"Sentence number {i}."} for i in range(15)]
+    with pytest.raises(RuntimeError, match="circuit_breaker"):
+        tts._synth_gemini_with_circuit_breaker(sentences, "en", tmp_path / "g")
+    assert len(gem_calls) == 2
+
+    wavs, durs, eng, _ = tts._synth_edge_concurrent(sentences, "en", tmp_path / "e")
+    assert eng == "edge-tts"
+    assert len(wavs) == 15 and len(edge_calls) == 15
+
+
+def test_zero_spend_chains_only_confirmed_live_models():
+    from llm_router import CHAINS
+    confirmed_live = {
+        "mimo-v2.5",
+        "nemotron-3-ultra",
+        "nemotron-3.5-super-vl",
+        "qwen3.7-plus",
+        "qwen3.7-max",
+        "qwen3.8-max",
+        "deepseek-v4-flash",
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-pro",
+    }
+    for task, (z_chain, _q_chain) in CHAINS.items():
+        assert "hy4flash" not in z_chain
+        assert set(z_chain) <= confirmed_live, f"{task} zero_spend has unconfirmed model: {z_chain}"
+
+
 def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
     db = _setup_db()
     job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)

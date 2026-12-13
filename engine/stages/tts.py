@@ -1,6 +1,6 @@
-"""Stage 5: Sentence-level dual-track TTS (Gemini AI Studio primary, edge-tts single-voice fallback)."""
+"""Stage 5: Sentence-level dual-track TTS (Gemini AI Studio primary with circuit breaker, concurrent edge-tts fallback)."""
 import asyncio
-import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -20,6 +20,7 @@ from stages.common import (
     save_file_artifact,
     save_json_artifact,
     sha256_text,
+    ts_log,
 )
 
 MARKER_RE = re.compile(r"(\[beat\]|\[pause\])", re.IGNORECASE)
@@ -34,6 +35,11 @@ EDGE_VOICES = {
     "si": ("si-LK-SameeraNeural", "+0%"),
 }
 
+TTS_HTTP_TIMEOUT = (10, 45)
+EDGE_SENTENCE_TIMEOUT_S = 30.0
+EDGE_CONCURRENCY = 5
+SUBPROCESS_TIMEOUT_S = 120
+
 
 def probe_duration(media_path: Path) -> float:
     out = subprocess.check_output(
@@ -47,7 +53,9 @@ def probe_duration(media_path: Path) -> float:
             "default=noprint_wrappers=1:nokey=1",
             str(media_path),
         ],
+        stdin=subprocess.DEVNULL,
         text=True,
+        timeout=SUBPROCESS_TIMEOUT_S,
     ).strip()
     return float(out)
 
@@ -87,10 +95,12 @@ def _decode_raw_audio(raw_bytes: bytes, mime_type: str, out_raw: Path) -> Path:
 
 def _normalize_wav(src_path: Path, dst_wav: Path) -> None:
     subprocess.run(
-        ["ffmpeg", "-y", "-i", str(src_path), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(dst_wav)],
+        ["ffmpeg", "-nostdin", "-y", "-i", str(src_path), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(dst_wav)],
         check=True,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        timeout=SUBPROCESS_TIMEOUT_S,
     )
 
 
@@ -102,10 +112,12 @@ def _concat_wavs(wavs: list[Path], out_wav: Path) -> None:
     concat_txt.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in wavs), encoding="utf-8")
     try:
         subprocess.run(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", str(out_wav)],
+            ["ffmpeg", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", str(out_wav)],
             check=True,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            timeout=SUBPROCESS_TIMEOUT_S,
         )
     finally:
         concat_txt.unlink(missing_ok=True)
@@ -116,7 +128,7 @@ def call_gemini_tts(text: str, lang: str, voice: str, out_wav: Path) -> tuple[bo
     if not api_key:
         return False, ""
     env_model = os.getenv("GEMINI_TTS_MODEL", "").strip()
-    candidates = [m for m in [env_model, "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"] if m]
+    candidates = [m for m in [env_model, "gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts"] if m]
     lang_code = GEMINI_LANG_CODES.get(lang, "en-US")
     clean = text.strip()
     if clean and clean[-1] not in ".?!":
@@ -132,28 +144,28 @@ def call_gemini_tts(text: str, lang: str, voice: str, out_wav: Path) -> tuple[bo
                 "speechConfig": {"languageCode": lang_code, "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
             },
         }
-        for retry in range(2):
-            try:
-                r = requests.post(url, json=payload, timeout=90)
-                if r.status_code in (429, 503):
-                    time.sleep(4.0 * (retry + 1))
-                    continue
-                if r.status_code != 200:
-                    break
-                parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
-                ap = next((p.get("inlineData") for p in parts if isinstance(p, dict) and p.get("inlineData")), None)
-                if not ap or not ap.get("data"):
-                    break
-                raw_bytes = base64.b64decode(ap["data"])
-                if len(raw_bytes) < 500:
-                    break
-                decoded = _decode_raw_audio(raw_bytes, ap.get("mimeType", ""), out_wav)
-                _normalize_wav(decoded, out_wav)
-                decoded.unlink(missing_ok=True)
-                return True, f"{model}:{voice}"
-            except Exception:
-                time.sleep(1.5)
-    return False, ""
+        try:
+            r = requests.post(url, json=payload, timeout=TTS_HTTP_TIMEOUT)
+            if r.status_code in (429, 503):
+                ts_log(f"tts gemini ({model}) HTTP {r.status_code}")
+                return False, f"http_{r.status_code}"
+            if r.status_code != 200:
+                continue
+            parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+            ap = next((p.get("inlineData") for p in parts if isinstance(p, dict) and p.get("inlineData")), None)
+            if not ap or not ap.get("data"):
+                continue
+            raw_bytes = base64.b64decode(ap["data"])
+            if len(raw_bytes) < 500:
+                continue
+            decoded = _decode_raw_audio(raw_bytes, ap.get("mimeType", ""), out_wav)
+            _normalize_wav(decoded, out_wav)
+            decoded.unlink(missing_ok=True)
+            return True, f"{model}:{voice}"
+        except Exception as e:
+            ts_log(f"tts gemini ({model}) error: {str(e)[:120]}")
+            continue
+    return False, "unavailable"
 
 
 async def _edge_tts_synth(text: str, voice: str, rate: str, out_mp3: Path) -> None:
@@ -164,13 +176,40 @@ async def _edge_tts_synth(text: str, voice: str, rate: str, out_mp3: Path) -> No
                 fp.write(chunk["data"])
 
 
+async def _edge_tts_synth_batch(items: list[tuple[str, Path]], lang: str, concurrency: int = EDGE_CONCURRENCY) -> str:
+    ev, erate = EDGE_VOICES.get(lang, EDGE_VOICES["en"])
+    sem = asyncio.Semaphore(concurrency)
+
+    async def _one(txt: str, mp3_path: Path) -> None:
+        async with sem:
+            last_err: Exception | None = None
+            for attempt in range(2):
+                try:
+                    await asyncio.wait_for(
+                        _edge_tts_synth(txt, ev, erate, mp3_path),
+                        timeout=EDGE_SENTENCE_TIMEOUT_S,
+                    )
+                    return
+                except Exception as exc:
+                    last_err = exc
+                    if attempt == 0:
+                        await asyncio.sleep(1.0)
+            raise RuntimeError(f"edge-tts failed for segment: {last_err}")
+
+    await asyncio.gather(*(_one(txt, mp3_p) for txt, mp3_p in items))
+    return f"{ev}({erate})"
+
+
 def call_edge_tts(text: str, lang: str, out_wav: Path) -> str:
     ev, erate = EDGE_VOICES.get(lang, EDGE_VOICES["en"])
     mp3_path = out_wav.with_suffix(".mp3")
-    asyncio.run(_edge_tts_synth(text, ev, erate, mp3_path))
+    asyncio.run(asyncio.wait_for(_edge_tts_synth(text, ev, erate, mp3_path), timeout=EDGE_SENTENCE_TIMEOUT_S))
     _normalize_wav(mp3_path, out_wav)
     mp3_path.unlink(missing_ok=True)
     return f"{ev}({erate})"
+
+
+_DEFAULT_CALL_EDGE_TTS = call_edge_tts
 
 
 def split_sentence_segments(text: str) -> list[tuple[str, str | float]]:
@@ -202,17 +241,19 @@ def build_srt(timed_sentences: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def _synth_all_sentences(sentences: list[dict], lang: str, tts_dir: Path, engine_choice: str) -> tuple[list[Path], list[float], str, str]:
+def _synth_gemini_with_circuit_breaker(sentences: list[dict], lang: str, tts_dir: Path) -> tuple[list[Path], list[float], str, str]:
     tts_dir.mkdir(parents=True, exist_ok=True)
     beat_wav = write_silence_wav(tts_dir / "_beat.wav", 0.4)
     pause_wav = write_silence_wav(tts_dir / "_pause.wav", 0.9)
     gap_wav = write_silence_wav(tts_dir / "_gap.wav", 0.12)
 
     gemini_voice = GEMINI_VOICES.get(lang, "Charon")
-    gemini_delay = float(os.getenv("GEMINI_TTS_DELAY_S", "0.6"))
+    gemini_delay = float(os.getenv("GEMINI_TTS_DELAY_S", "0.3"))
     sent_wavs: list[Path] = []
     sent_durs: list[float] = []
     voice_tag = ""
+    consecutive_failures = 0
+    total = len(sentences)
 
     for i, s in enumerate(sentences):
         segs = split_sentence_segments(str(s.get("text") or ""))
@@ -222,27 +263,87 @@ def _synth_all_sentences(sentences: list[dict], lang: str, tts_dir: Path, engine
         for j, (kind, val) in enumerate(segs):
             if kind == "silence":
                 parts_wavs.append(beat_wav if float(val) <= 0.5 else pause_wav)
-            else:
-                clip = tts_dir / f"s_{i:04d}_{j:02d}.wav"
-                if engine_choice == "gemini":
-                    if i > 0 or j > 0:
-                        time.sleep(gemini_delay)
-                    ok, tag = call_gemini_tts(str(val), lang, gemini_voice, clip)
-                    if not ok:
-                        raise RuntimeError("gemini_tts_unavailable")
+                continue
+            clip = tts_dir / f"s_{i:04d}_{j:02d}.wav"
+            ok = False
+            tag = ""
+            for _attempt in range(2):
+                if i > 0 or j > 0 or _attempt > 0:
+                    time.sleep(gemini_delay)
+                ok, tag = call_gemini_tts(str(val), lang, gemini_voice, clip)
+                if ok:
+                    consecutive_failures = 0
                     voice_tag = tag
-                else:
-                    voice_tag = call_edge_tts(str(val), lang, clip)
-                parts_wavs.append(clip)
+                    break
+                consecutive_failures += 1
+                if consecutive_failures >= 2:
+                    ts_log("tts: Gemini TTS circuit breaker tripped (2 consecutive failures) -> switching cleanly to edge-tts")
+                    raise RuntimeError("gemini_circuit_breaker_tripped")
+            if not ok:
+                raise RuntimeError("gemini_tts_unavailable")
+            parts_wavs.append(clip)
+
         if segs[-1][0] != "silence":
             parts_wavs.append(gap_wav)
-
         sent_wav = tts_dir / f"sent_{i:04d}.wav"
         _concat_wavs(parts_wavs, sent_wav)
         sent_wavs.append(sent_wav)
         sent_durs.append(round(probe_duration(sent_wav), 3))
+        if (i + 1) % 10 == 0 or (i + 1) == total:
+            ts_log(f"tts [gemini-tts]: {i + 1}/{total} sentences synthesized")
 
-    return sent_wavs, sent_durs, ("gemini-tts" if engine_choice == "gemini" else "edge-tts"), voice_tag
+    return sent_wavs, sent_durs, "gemini-tts", voice_tag
+
+
+def _synth_edge_concurrent(sentences: list[dict], lang: str, tts_dir: Path) -> tuple[list[Path], list[float], str, str]:
+    tts_dir.mkdir(parents=True, exist_ok=True)
+    beat_wav = write_silence_wav(tts_dir / "_beat.wav", 0.4)
+    pause_wav = write_silence_wav(tts_dir / "_pause.wav", 0.9)
+    gap_wav = write_silence_wav(tts_dir / "_gap.wav", 0.12)
+
+    total = len(sentences)
+    sent_segs: list[list[tuple[str, str | float]]] = []
+    speech_jobs: list[tuple[str, Path, Path]] = []
+    for i, s in enumerate(sentences):
+        segs = split_sentence_segments(str(s.get("text") or "")) or [("silence", 0.4)]
+        sent_segs.append(segs)
+        for j, (kind, val) in enumerate(segs):
+            if kind == "speech":
+                clip_wav = tts_dir / f"s_{i:04d}_{j:02d}.wav"
+                clip_mp3 = clip_wav.with_suffix(".mp3")
+                speech_jobs.append((str(val), clip_mp3, clip_wav))
+
+    ts_log(f"tts [edge-tts]: synthesizing {len(speech_jobs)} speech segments across {total} sentences (concurrency={EDGE_CONCURRENCY})")
+    if call_edge_tts is _DEFAULT_CALL_EDGE_TTS:
+        voice_tag = asyncio.run(_edge_tts_synth_batch([(txt, mp3_p) for txt, mp3_p, _ in speech_jobs], lang))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(lambda item: _normalize_wav(item[1], item[2]), speech_jobs))
+        for _, mp3_p, _ in speech_jobs:
+            mp3_p.unlink(missing_ok=True)
+    else:
+        voice_tag = ""
+        for txt, _, clip_wav in speech_jobs:
+            voice_tag = call_edge_tts(txt, lang, clip_wav)
+
+    sent_wavs: list[Path] = []
+    sent_durs: list[float] = []
+    for i, segs in enumerate(sent_segs):
+        parts_wavs: list[Path] = []
+        for j, (kind, val) in enumerate(segs):
+            if kind == "silence":
+                parts_wavs.append(beat_wav if float(val) <= 0.5 else pause_wav)
+            else:
+                parts_wavs.append(tts_dir / f"s_{i:04d}_{j:02d}.wav")
+        if segs[-1][0] != "silence":
+            parts_wavs.append(gap_wav)
+        sent_wav = tts_dir / f"sent_{i:04d}.wav"
+        _concat_wavs(parts_wavs, sent_wav)
+        sent_wavs.append(sent_wav)
+        sent_durs.append(round(probe_duration(sent_wav), 3))
+        if (i + 1) % 10 == 0 or (i + 1) == total:
+            ts_log(f"tts [edge-tts]: {i + 1}/{total} sentences finalized")
+
+    return sent_wavs, sent_durs, "edge-tts", voice_tag
 
 
 def run(job: dict, ctx: StageContext) -> StageResult:
@@ -266,17 +367,20 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     prefer_edge = os.getenv("TTS_ENGINE", "").strip().lower() == "edge" or not os.getenv("GEMINI_API_KEY", "").strip()
     if not prefer_edge:
+        ts_log(f"tts: starting Gemini TTS for {len(sentences)} sentences (lang={lang})")
         try:
-            sent_wavs, sent_durs, engine_used, voice_tag = _synth_all_sentences(sentences, lang, tts_dir, "gemini")
+            sent_wavs, sent_durs, engine_used, voice_tag = _synth_gemini_with_circuit_breaker(sentences, lang, tts_dir)
         except RuntimeError:
             shutil.rmtree(tts_dir, ignore_errors=True)
-            sent_wavs, sent_durs, engine_used, voice_tag = _synth_all_sentences(sentences, lang, tts_dir, "edge")
+            sent_wavs, sent_durs, engine_used, voice_tag = _synth_edge_concurrent(sentences, lang, tts_dir)
     else:
-        sent_wavs, sent_durs, engine_used, voice_tag = _synth_all_sentences(sentences, lang, tts_dir, "edge")
+        ts_log(f"tts: starting edge-tts for {len(sentences)} sentences (lang={lang})")
+        sent_wavs, sent_durs, engine_used, voice_tag = _synth_edge_concurrent(sentences, lang, tts_dir)
 
     narration_wav = ctx.work_dir / "narration.wav"
     _concat_wavs(sent_wavs, narration_wav)
     total_dur = round(probe_duration(narration_wav), 3)
+    ts_log(f"tts: stitched narration.wav ({total_dur:.2f}s) using {engine_used}")
 
     timed_sentences = []
     cursor = 0.0

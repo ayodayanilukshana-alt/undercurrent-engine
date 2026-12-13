@@ -6,6 +6,7 @@ on:
     inputs: {job_id: {required: true, type: string}, from_stage: {required: false, type: string, default: ""}}
 concurrency: {group: "job-${{ inputs.job_id }}", cancel-in-progress: false}
 env:
+  PYTHONUNBUFFERED: "1"
   TURSO_URL: ${{ secrets.TURSO_URL }}
   TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
   RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
@@ -23,7 +24,7 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Run resumable stages (topic..scenes). Each stage writes state to Turso and skips if already done.
-        run: python engine/run_stages.py --job "${{ inputs.job_id }}" --upto scenes --from "${{ inputs.from_stage }}"
+        run: python -u engine/run_stages.py --job "${{ inputs.job_id }}" --upto scenes --from "${{ inputs.from_stage }}"
       - id: plan
         run: echo "chunks=$(python engine/render_planner_cli.py --job '${{ inputs.job_id }}')" >> "$GITHUB_OUTPUT"
   render:
@@ -59,7 +60,7 @@ jobs:
         with: {python-version: "3.12", cache: pip}
       - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Stitch (concat copy), mix narration+music with sidechain ducking, loudnorm to -14 LUFS
-        run: python engine/run_stages.py --job "${{ inputs.job_id }}" --from stitch --upto package
+        run: python -u engine/run_stages.py --job "${{ inputs.job_id }}" --from stitch --upto package
       - name: Mark ready or alert
         if: always()
         run: python engine/finalize.py --job "${{ inputs.job_id }}" --status "${{ job.status }}"

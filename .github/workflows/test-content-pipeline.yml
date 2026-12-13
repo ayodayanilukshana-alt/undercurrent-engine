@@ -17,6 +17,7 @@ on:
           - quality
 concurrency: {group: "test-content-${{ inputs.channel_slug }}", cancel-in-progress: false}
 env:
+  PYTHONUNBUFFERED: "1"
   TURSO_URL: ${{ secrets.TURSO_URL }}
   TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
   RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
@@ -26,7 +27,7 @@ env:
 jobs:
   run-text-and-tts:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,7 +52,7 @@ jobs:
           print(", ".join(models) if models else "(none)")
           PY
       - name: Run stages topic through tts
-        run: python engine/run_stages.py --job "${{ steps.job.outputs.job_id }}" --upto tts --mode "${{ inputs.mode }}"
+        run: python -u engine/run_stages.py --job "${{ steps.job.outputs.job_id }}" --upto tts --mode "${{ inputs.mode }}"
       - name: Print pipeline summary
         if: always()
         run: |

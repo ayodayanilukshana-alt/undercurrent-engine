@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import socket
 import sys
+import time
 
 _ENGINE_DIR = str(Path(__file__).resolve().parent)
 if _ENGINE_DIR not in sys.path:
@@ -13,7 +14,7 @@ if _ENGINE_DIR not in sys.path:
 
 from llm_router import LLMRouter
 from stages import research, script, topic, tts, verify
-from stages.common import StageContext
+from stages.common import StageContext, ts_log
 import storage
 import turso
 
@@ -143,8 +144,15 @@ def run_job(
                 raise NotImplementedError(f"Stage '{current_stage}' is not implemented yet")
 
             prev_spent = router.spent_ratio
+            t0 = time.monotonic()
+            ts_log(f"stage={current_stage} job={job_id} start")
             res = STAGE_REGISTRY[current_stage].run(job, ctx)
+            elapsed = time.monotonic() - t0
             delta_spent = max(0.0, router.spent_ratio - prev_spent)
+            ts_log(
+                f"stage={current_stage} job={job_id} end -> next={res.next_state} "
+                f"({elapsed:.1f}s, delta_ratio={delta_spent:.3f}, meta={res.meta})"
+            )
 
             set_parts = ["state = ?", "attempt = 0", "last_error = NULL", "router_ratio_spent = COALESCE(router_ratio_spent, 0) + ?", "updated_at = datetime('now')"]
             params: list = [res.next_state, delta_spent]

@@ -55,7 +55,7 @@ class TursoError(RuntimeError):
 class TursoClient:
     """Parameterized Turso Hrana v2 HTTP client."""
 
-    def __init__(self, url: str | None = None, token: str | None = None, timeout: float = 25.0):
+    def __init__(self, url: str | None = None, token: str | None = None, timeout=(10, 30)):
         self.base_url = normalize_turso_url(url if url is not None else os.getenv("TURSO_URL", ""))
         self.token = (token if token is not None else os.getenv("TURSO_TOKEN", "")).strip()
         self.timeout = timeout

@@ -17,6 +17,7 @@ from stages.common import (
     parse_llm_json,
     save_json_artifact,
     sha256_text,
+    ts_log,
 )
 
 MIN_WORDS = 1200
@@ -148,6 +149,7 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     res_outline = ctx.router.run("script_outline", outline_prompt, validate=val_outline)
     outline = outline_holder["value"]
+    ts_log(f"script: outline ready ({len(outline['chapters'])} chapters, target_words={target_words})")
 
     # 2. Draft
     draft_prompt = fill_prompt(
@@ -169,6 +171,7 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     res_draft = ctx.router.run("script_draft", draft_prompt, validate=val_draft)
     draft_sentences = draft_holder["value"]
+    ts_log(f"script: draft ready ({len(draft_sentences)} sentences, {count_spoken_words(draft_sentences)} words)")
 
     # 3. Retention repair
     repair_prompt = (

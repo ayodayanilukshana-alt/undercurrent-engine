@@ -1,5 +1,6 @@
 """Shared stage contract, prompt loader, storage helpers, and HTTP defaults."""
 from dataclasses import dataclass, field
+import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +17,12 @@ SCHEMAS_DIR = Path(__file__).resolve().parent.parent.parent / "schemas"
 HTTP_HEADERS = {
     "User-Agent": "UndercurrentFactory/1.0 (https://github.com/undercurrent-engine; educational documentary research)"
 }
+HTTP_TIMEOUT = (10, 30)
+
+
+def ts_log(msg: str) -> None:
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M:%S")
+    print(f"[{ts}Z] {msg}", flush=True)
 
 
 @dataclass

@@ -18,6 +18,7 @@ from stages.common import (
     parse_llm_json,
     save_json_artifact,
     sha256_text,
+    ts_log,
 )
 
 MAX_VERIFY_LOOPS = 2
@@ -91,6 +92,10 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     loop_num = int(raw_ledger.get("loop", 0))
     code_gate = verify_ledger(raw_ledger, sources_by_id)
+    ts_log(
+        f"verify: code_gate={code_gate['gate']} pass_ratio={code_gate['pass_ratio']} "
+        f"rejected={len(code_gate['rejected'])} claims={len(raw_ledger.get('claims', []))}"
+    )
     if code_gate["gate"] != "pass":
         next_loop = loop_num + 1
         save_json_artifact(

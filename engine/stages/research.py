@@ -7,6 +7,7 @@ import requests
 
 from stages.common import (
     HTTP_HEADERS,
+    HTTP_TIMEOUT,
     StageContext,
     StageResult,
     artifact_exists,
@@ -17,6 +18,7 @@ from stages.common import (
     parse_llm_json,
     save_json_artifact,
     sha256_text,
+    ts_log,
 )
 
 ALLOWED_SUFFIXES = (".gov", ".edu", ".int")
@@ -52,7 +54,7 @@ def is_whitelisted_url(url: str) -> bool:
     return host in ALLOWED_DOMAINS or host.endswith(ALLOWED_SUFFIXES)
 
 
-def _fetch_wikipedia_sources(query_terms: list[str], lang: str, max_pages: int = 5, timeout: float = 15.0) -> list[dict]:
+def _fetch_wikipedia_sources(query_terms: list[str], lang: str, max_pages: int = 5, timeout=HTTP_TIMEOUT) -> list[dict]:
     wiki_langs = [lang] if lang in ("en", "de", "es") else (["si", "en"] if lang == "si" else ["en"])
     found_pages: list[tuple[str, str]] = []
     seen_titles: set[str] = set()
@@ -130,7 +132,7 @@ def _fetch_wikipedia_sources(query_terms: list[str], lang: str, max_pages: int =
     return sources
 
 
-def _fetch_wikidata_sources(query_terms: list[str], lang: str, timeout: float = 15.0) -> list[dict]:
+def _fetch_wikidata_sources(query_terms: list[str], lang: str, timeout=HTTP_TIMEOUT) -> list[dict]:
     wl = lang if lang in ("en", "de", "es", "si") else "en"
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
     entity_ids: list[str] = []
@@ -258,6 +260,7 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     lang = (ctx.channel.get("language") or "en").split("-")[0]
     sources = fetch_sources(topic, lang)
+    ts_log(f"research: fetched {len(sources)} whitelisted source(s) for '{topic.get('topic', '')}'")
     if not sources:
         raise RuntimeError(f"No whitelisted sources retrieved for topic: {topic.get('topic')}")
 

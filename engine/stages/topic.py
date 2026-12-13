@@ -4,7 +4,7 @@ import json
 import re
 import requests
 
-from stages.common import HTTP_HEADERS, StageContext, StageResult, fill_prompt, load_prompt, parse_llm_json
+from stages.common import HTTP_HEADERS, HTTP_TIMEOUT, StageContext, StageResult, fill_prompt, load_prompt, parse_llm_json, ts_log
 
 
 def _extract_search_seeds(channel: dict) -> list[str]:
@@ -32,7 +32,7 @@ def _extract_search_seeds(channel: dict) -> list[str]:
     return queries or ["engineering history standard"]
 
 
-def fetch_candidates(channel: dict, timeout: float = 15.0) -> list[dict]:
+def fetch_candidates(channel: dict, timeout=HTTP_TIMEOUT) -> list[dict]:
     """Fetch candidate documentary topics from Wikipedia REST featured feed, Wikipedia search, and Wikidata."""
     lang = (channel.get("language") or "en").split("-")[0]
     wiki_lang = lang if lang in ("en", "de", "es", "si") else "en"
@@ -189,6 +189,7 @@ def run(job: dict, ctx: StageContext) -> StageResult:
         concept = json.loads(concept)
 
     candidates = fetch_candidates(channel)
+    ts_log(f"topic: fetched {len(candidates)} candidate(s) for channel={channel['slug']}")
     last_40 = _recent_titles(ctx.db, channel["id"])
     prompt = fill_prompt(
         load_prompt("topic"),

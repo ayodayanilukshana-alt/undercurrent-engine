@@ -33,7 +33,7 @@ def _gh_headers(token: str) -> dict[str, str]:
 class GitHubReleaseStorage:
     """Store, download, sign, and delete job artifacts as GitHub Release assets."""
 
-    def __init__(self, repo: str | None = None, token: str | None = None, timeout: float = 120.0):
+    def __init__(self, repo: str | None = None, token: str | None = None, timeout=(10, 30)):
         self.repo = (repo if repo is not None else os.getenv("MEDIA_REPO", "")).strip()
         self.token = (token if token is not None else os.getenv("MEDIA_TOKEN", "")).strip()
         self.timeout = timeout
