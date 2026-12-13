@@ -1,12 +1,13 @@
 import React from "react";
 import { Easing, Img, interpolate, spring } from "remotion";
 import { resolveAssetSrc } from "./media";
-import { clamp, useLook, useProg, useSec } from "./world";
+import { clamp, type FrameLike, resolveFrame, resolveSec, type SecLike, useLook, useProg, useSec } from "./world";
 
 // ---------- Typewriter Redaction Label ----------
 export const TypeLabel: React.FC<{
   text: string;
-  t: number;
+  t: SecLike;
+  frame?: FrameLike;
   cps?: number;
   size?: number;
   x?: number;
@@ -14,13 +15,15 @@ export const TypeLabel: React.FC<{
   style?: React.CSSProperties;
   bar?: boolean;
   accent?: boolean;
-}> = ({ text, t, cps = 22, size = 26, x, y, style, bar = true, accent = false }) => {
+}> = ({ text, t, frame, cps = 22, size = 26, x, y, style, bar = true, accent = false }) => {
   const look = useLook();
-  const { s } = useSec();
-  if (s < t) return null;
-  const n = Math.min(text.length, Math.floor((s - t) * cps) + 1);
+  const { f: curF, fps } = useSec();
+  const s = resolveFrame(frame, curF) / fps;
+  const t0 = resolveSec(t, 0);
+  if (s < t0) return null;
+  const n = Math.min(text.length, Math.floor((s - t0) * cps) + 1);
   const done = n >= text.length;
-  const cur = !done || s - t - text.length / cps < 0.6 ? (Math.floor(s * 4) % 2 === 0 || !done ? "_" : " ") : "";
+  const cur = !done || s - t0 - text.length / cps < 0.6 ? (Math.floor(s * 4) % 2 === 0 || !done ? "_" : " ") : "";
 
   return (
     <div
@@ -50,16 +53,19 @@ export const TypeLabel: React.FC<{
 // ---------- Rubber Slam Stamp ----------
 export const Stamp: React.FC<{
   text: string;
-  t: number;
+  t: SecLike;
+  frame?: FrameLike;
   x: number;
   y: number;
   rot?: number;
   size?: number;
-}> = ({ text, t, x, y, rot = -8, size = 60 }) => {
+}> = ({ text, t, frame, x, y, rot = -8, size = 60 }) => {
   const look = useLook();
-  const { f, fr, fps } = useSec();
-  if (f < fr(t)) return null;
-  const p = spring({ frame: f - fr(t), fps, config: { damping: 14, stiffness: 420, mass: 0.5 } });
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
+  if (f < fr(t0)) return null;
+  const p = spring({ frame: f - fr(t0), fps, config: { damping: 14, stiffness: 420, mass: 0.5 } });
   const sc = interpolate(p, [0, 1], [2.2, 1]);
   const op = interpolate(p, [0, 0.4], [0, 0.94], clamp);
   return (
@@ -92,15 +98,19 @@ export const TypewriterStamp: React.FC<{
   kicker?: string;
   headline: string;
   stampText?: string;
-  t: number;
-  stampT?: number;
+  t: SecLike;
+  stampT?: SecLike;
+  frame?: FrameLike;
   x: number;
   y: number;
-}> = ({ kicker, headline, stampText, t, stampT, x, y }) => {
+}> = ({ kicker, headline, stampText, t, stampT, frame, x, y }) => {
   const look = useLook();
-  const { f, fr, fps } = useSec();
-  if (f < fr(t)) return null;
-  const sp = spring({ frame: f - fr(t), fps, config: look.motion.snappySpring });
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
+  const stampSec = stampT !== undefined ? resolveSec(stampT, t0 + 0.75) : t0 + 0.75;
+  if (f < fr(t0)) return null;
+  const sp = spring({ frame: f - fr(t0), fps, config: look.motion.snappySpring });
 
   return (
     <div
@@ -120,7 +130,7 @@ export const TypewriterStamp: React.FC<{
     >
       {kicker && (
         <div style={{ position: "relative", height: 46, width: "100%", display: "flex", justifyContent: "center" }}>
-          <TypeLabel text={kicker} t={t} cps={24} size={24} accent style={{ position: "relative" }} />
+          <TypeLabel text={kicker} t={t0} frame={f} cps={24} size={24} accent style={{ position: "relative" }} />
         </div>
       )}
       <div
@@ -137,7 +147,7 @@ export const TypewriterStamp: React.FC<{
       </div>
       {stampText && (
         <div style={{ position: "relative", height: 84, width: "100%" }}>
-          <Stamp text={stampText} t={stampT ?? t + 0.75} x={520} y={42} size={46} />
+          <Stamp text={stampText} t={stampSec} frame={f} x={520} y={42} size={46} />
         </div>
       )}
     </div>
@@ -159,7 +169,7 @@ export const wobblyEllipse = (cx: number, cy: number, rx: number, ry: number, se
 
 export const PenPath: React.FC<{
   d: string;
-  t: number;
+  t: SecLike;
   dur?: number;
   width?: number;
   color?: string;
@@ -187,15 +197,16 @@ export const PenPath: React.FC<{
 export const StringLine: React.FC<{
   a: [number, number];
   b: [number, number];
-  t: number;
+  t: SecLike;
   dur?: number;
   sag?: number;
 }> = ({ a, b, t, dur = 0.45, sag = 70 }) => {
   const look = useLook();
-  const p = useProg(t, dur, Easing.out(Easing.cubic));
+  const t0 = resolveSec(t, 0);
+  const p = useProg(t0, dur, Easing.out(Easing.cubic));
   const { s } = useSec();
   if (p <= 0) return null;
-  const sway = Math.sin((s - t) * 7) * 10 * interpolate(s, [t + dur, t + dur + 0.9], [1, 0], clamp);
+  const sway = Math.sin((s - t0) * 7) * 10 * interpolate(s, [t0 + dur, t0 + dur + 0.9], [1, 0], clamp);
   const c: [number, number] = [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + sag + sway];
   const d = `M${a[0]},${a[1]} Q${c[0]},${c[1]} ${b[0]},${b[1]}`;
   return (
@@ -207,7 +218,7 @@ export const StringLine: React.FC<{
 };
 
 export const RedStringBoard: React.FC<{
-  links: { a: [number, number]; b: [number, number]; t: number; sag?: number }[];
+  links: { a: [number, number]; b: [number, number]; t: SecLike; sag?: number }[];
   w?: number;
   h?: number;
 }> = ({ links, w = 6400, h = 4200 }) => (
@@ -229,7 +240,8 @@ export const DocumentHighlight: React.FC<{
   x: number;
   y: number;
   w?: number;
-  t: number;
+  t: SecLike;
+  frame?: FrameLike;
   dur?: number;
   rot?: number;
 }> = ({
@@ -243,14 +255,17 @@ export const DocumentHighlight: React.FC<{
   y,
   w = 980,
   t,
+  frame,
   dur = 2.0,
   rot = -1.2,
 }) => {
   const look = useLook();
-  const { f, fr, fps } = useSec();
-  if (f < fr(t)) return null;
-  const sp = spring({ frame: f - fr(t), fps, config: look.motion.printSpring });
-  const hi = useProg(t + 0.35, Math.min(1.1, dur * 0.5));
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
+  const hi = useProg(t0 + 0.35, Math.min(1.1, dur * 0.5));
+  if (f < fr(t0)) return null;
+  const sp = spring({ frame: f - fr(t0), fps, config: look.motion.printSpring });
 
   const idx = highlightPhrase ? excerpt.toLowerCase().indexOf(highlightPhrase.toLowerCase()) : -1;
   const before = idx >= 0 ? excerpt.slice(0, idx) : excerpt;
@@ -327,16 +342,18 @@ export const DocumentHighlight: React.FC<{
 };
 
 // ---------- Rolling Tabular Number & Metric Callout ----------
-export const Roll: React.FC<{ from: number; to: number; t: number; t2: number }> = ({
+export const Roll: React.FC<{ from: number; to: number; t: SecLike; t2: SecLike }> = ({
   from,
   to,
   t,
   t2,
 }) => {
   const { s } = useSec();
-  const v = Math.round(interpolate(s, [t, t2], [from, to], { ...clamp, easing: Easing.out(Easing.quad) }));
-  const land = interpolate(s, [t2, t2 + 0.22], [1.08, 1], clamp);
-  return <span style={{ display: "inline-block", transform: `scale(${s >= t2 ? land.toFixed(3) : 1})` }}>{v.toLocaleString("en-US")}</span>;
+  const tStart = resolveSec(t, 0);
+  const tEnd = resolveSec(t2, tStart + 1);
+  const v = Math.round(interpolate(s, [tStart, tEnd], [from, to], { ...clamp, easing: Easing.out(Easing.quad) }));
+  const land = interpolate(s, [tEnd, tEnd + 0.22], [1.08, 1], clamp);
+  return <span style={{ display: "inline-block", transform: `scale(${s >= tEnd ? land.toFixed(3) : 1})` }}>{v.toLocaleString("en-US")}</span>;
 };
 
 export const MetricCallout: React.FC<{
@@ -347,13 +364,16 @@ export const MetricCallout: React.FC<{
   sublabel?: string;
   x: number;
   y: number;
-  t: number;
+  t: SecLike;
+  frame?: FrameLike;
   dur?: number;
-}> = ({ from = 0, to, unit = "", label, sublabel, x, y, t, dur = 1.2 }) => {
+}> = ({ from = 0, to, unit = "", label, sublabel, x, y, t, frame, dur = 1.2 }) => {
   const look = useLook();
-  const { f, fr, fps } = useSec();
-  if (f < fr(t)) return null;
-  const sp = spring({ frame: f - fr(t), fps, config: look.motion.snappySpring });
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
+  if (f < fr(t0)) return null;
+  const sp = spring({ frame: f - fr(t0), fps, config: look.motion.snappySpring });
 
   return (
     <div
@@ -377,7 +397,7 @@ export const MetricCallout: React.FC<{
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 20, flexWrap: "wrap" }}>
         <span style={{ fontFamily: look.fonts.mono, fontSize: 108, fontWeight: 900, lineHeight: 1.0, fontVariantNumeric: "tabular-nums", color: look.colors.ink }}>
-          <Roll from={from} to={to} t={t} t2={t + dur} />
+          <Roll from={from} to={to} t={t0} t2={t0 + dur} />
         </span>
         {unit && (
           <span style={{ fontFamily: look.fonts.display, fontSize: 42, fontWeight: 800, color: look.colors.inkSoft }}>
@@ -396,17 +416,20 @@ export const MetricCallout: React.FC<{
 
 // ---------- Horizontal World-Space Timeline Track ----------
 export const TimelineTrack: React.FC<{
-  events: { date: string; label: string; t: number }[];
+  events: { date: string; label: string; t: SecLike }[];
   x: number;
   y: number;
   w?: number;
-  t: number;
-}> = ({ events, x, y, w = 1360, t }) => {
+  t: SecLike;
+  frame?: FrameLike;
+}> = ({ events, x, y, w = 1360, t, frame }) => {
   const look = useLook();
-  const { f, fr, fps } = useSec();
-  if (f < fr(t)) return null;
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
   const items = events.slice(0, 5);
-  const trackP = useProg(t, Math.max(0.8, items.length * 0.45));
+  const trackP = useProg(t0, Math.max(0.8, items.length * 0.45));
+  if (f < fr(t0)) return null;
 
   return (
     <div style={{ position: "absolute", left: x - w / 2, top: y - 170, width: w }}>
@@ -415,7 +438,8 @@ export const TimelineTrack: React.FC<{
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))`, gap: 22 }}>
         {items.map((ev, i) => {
-          const sp = f >= fr(ev.t) ? spring({ frame: f - fr(ev.t), fps, config: look.motion.snappySpring }) : 0;
+          const evT = resolveSec(ev.t, t0);
+          const sp = f >= fr(evT) ? spring({ frame: f - fr(evT), fps, config: look.motion.snappySpring }) : 0;
           return (
             <div
               key={i}

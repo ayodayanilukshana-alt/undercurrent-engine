@@ -3,10 +3,17 @@ Fix all TypeScript compilation errors in this Remotion component `remotion/src/g
 COMPILER ERRORS:
 {tsc_errors}
 
-BROKEN TSX SOURCE:
+NUMBERED SOURCE CONTEXT AROUND ERRORS:
+{numbered_context}
+
+FULL BROKEN TSX SOURCE:
 {tsx_code}
 
-ALLOWED IMPORTS ONLY: "react", "remotion", "../toolkit".
-Keep `export const Chapter_{chapter_index}: React.FC<{{ startS?: number }}>` and `export default Chapter_{chapter_index};`.
-Ensure `CAM` keyframe `t` values are strictly increasing numbers.
+CRITICAL HINTS:
+- `useSec()` returns `{ f, fps, s, durationS, fr }` (an object, NOT a number) — always destructure `const { f, fps, s, durationS, fr } = useSec();`.
+- Never write always-truthy fallbacks like `"path.jpg" || undefined` (triggers TS2872); pass `"path.jpg"` directly.
+- Allowed imports ONLY: "react", "remotion", "../toolkit".
+- Keep `export const Chapter_{chapter_index}: React.FC<{{ startS?: number }}>` and `export default Chapter_{chapter_index};`.
+- Ensure `CAM` keyframe `t` values are strictly increasing numbers.
+
 Return ONLY valid JSON: {"tsx": "<fixed complete TypeScript file>"}

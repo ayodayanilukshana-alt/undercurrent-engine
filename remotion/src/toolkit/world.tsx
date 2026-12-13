@@ -27,6 +27,21 @@ export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as 
 export const ease = Easing.bezier(0.22, 1, 0.36, 1);
 export const easeInOut = Easing.bezier(0.65, 0, 0.35, 1);
 
+export type FrameLike = number | { f: number };
+export type SecLike = number | { s: number; f?: number; fps?: number };
+
+export const resolveFrame = (frame: FrameLike | undefined, currentFrame: number): number => {
+  if (typeof frame === "number") return frame;
+  if (frame && typeof frame === "object" && typeof frame.f === "number") return frame.f;
+  return currentFrame;
+};
+
+export const resolveSec = (val: SecLike | undefined, fallback = 0): number => {
+  if (typeof val === "number") return val;
+  if (val && typeof val === "object" && typeof val.s === "number") return val.s;
+  return fallback;
+};
+
 export const useSec = () => {
   const f = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -35,17 +50,18 @@ export const useSec = () => {
     fps,
     s: f / fps,
     durationS: durationInFrames / fps,
-    fr: (t: number) => Math.round(t * fps),
+    fr: (t: SecLike) => Math.round(resolveSec(t, 0) * fps),
   };
 };
 
-export const useProg = (t: number, dur: number, e = ease) => {
+export const useProg = (t: SecLike, dur: number, e = ease) => {
   const { s } = useSec();
-  return interpolate(s, [t, t + Math.max(0.01, dur)], [0, 1], { ...clamp, easing: e });
+  const t0 = resolveSec(t, 0);
+  return interpolate(s, [t0, t0 + Math.max(0.01, dur)], [0, 1], { ...clamp, easing: e });
 };
 
 export type K = {
-  t: number;
+  t: SecLike;
   x: number;
   y: number;
   s?: number;
@@ -58,9 +74,9 @@ export type K = {
 /** Continuous keyframe sampler across world coordinates. */
 export const kf = (keys: K[], s: number, p: "x" | "y" | "s" | "r" | "z" | "rx" | "ry", def = 0): number => {
   if (!keys || keys.length === 0) return def;
-  if (keys.length === 1) return keys[0][p] ?? def;
-  const ts = keys.map((k) => k.t);
-  const vs = keys.map((k) => k[p] ?? def);
+  if (keys.length === 1) return Number(keys[0][p] ?? def);
+  const ts = keys.map((k) => resolveSec(k.t, 0));
+  const vs = keys.map((k) => Number(k[p] ?? def));
   return interpolate(s, ts, vs, { ...clamp, easing: easeInOut });
 };
 
@@ -173,15 +189,19 @@ export const ThreeStage: React.FC<{
 };
 
 /** Gate weave + optional impact shake impulses (seconds). */
-export const Gate: React.FC<{ shakes?: number[]; children: React.ReactNode }> = ({
+export const Gate: React.FC<{ shakes?: SecLike[]; frame?: FrameLike; children: React.ReactNode }> = ({
   shakes = [],
+  frame,
   children,
 }) => {
   const look = useLook();
-  const { f, s } = useSec();
+  const { f: curF, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const s = f / fps;
   let dx = (random(`wx${f}`) - 0.5) * look.motion.gateWeavePx;
   let dy = (random(`wy${f}`) - 0.5) * look.motion.gateWeavePx;
-  for (const t of shakes) {
+  for (const tLike of shakes) {
+    const t = resolveSec(tLike, 0);
     const k = interpolate(s, [t, t + 0.45], [1, 0], clamp);
     if (s >= t && k > 0) {
       dx += Math.sin(f * 2.1) * 12 * k * k;
@@ -265,13 +285,14 @@ export const FilmLayer: React.FC<{ vignette?: number; grainPrefix?: string }> = 
 };
 
 /** Hidden cut: volumetric light-burn flash. */
-export const BurnFlash: React.FC<{ t: number; dur?: number; color?: string }> = ({
+export const BurnFlash: React.FC<{ t: SecLike; dur?: number; color?: string }> = ({
   t,
   dur = 0.4,
   color = "255,226,180",
 }) => {
   const { s } = useSec();
-  const o = interpolate(s, [t - dur * 0.4, t, t + dur], [0, 0.92, 0], clamp);
+  const t0 = resolveSec(t, 0);
+  const o = interpolate(s, [t0 - dur * 0.4, t0, t0 + dur], [0, 0.92, 0], clamp);
   if (o <= 0.01) return null;
   return (
     <AbsoluteFill
@@ -286,18 +307,20 @@ export const BurnFlash: React.FC<{ t: number; dur?: number; color?: string }> = 
 };
 
 /** Hidden cut: 2-frame mechanical camera shutter blackout. */
-export const ShutterCut: React.FC<{ t: number }> = ({ t }) => {
+export const ShutterCut: React.FC<{ t: SecLike }> = ({ t }) => {
   const { s } = useSec();
-  if (s < t - 0.06 || s >= t + 0.03) return null;
+  const t0 = resolveSec(t, 0);
+  if (s < t0 - 0.06 || s >= t0 + 0.03) return null;
   return <AbsoluteFill style={{ backgroundColor: "#050608", pointerEvents: "none", zIndex: 45 }} />;
 };
 
 /** Hidden cut: fast tactile layered paper sweep across screen. */
-export const PaperSweepTransition: React.FC<{ t: number; dur?: number }> = ({ t, dur = 0.45 }) => {
+export const PaperSweepTransition: React.FC<{ t: SecLike; dur?: number }> = ({ t, dur = 0.45 }) => {
   const look = useLook();
   const { s } = useSec();
-  if (s < t - dur * 0.5 || s > t + dur * 0.5) return null;
-  const p = interpolate(s, [t - dur * 0.5, t + dur * 0.5], [0, 1], { ...clamp, easing: easeInOut });
+  const t0 = resolveSec(t, 0);
+  if (s < t0 - dur * 0.5 || s > t0 + dur * 0.5) return null;
+  const p = interpolate(s, [t0 - dur * 0.5, t0 + dur * 0.5], [0, 1], { ...clamp, easing: easeInOut });
   const x = interpolate(p, [0, 1], [1980, -2100]);
   return (
     <div
@@ -318,11 +341,12 @@ export const PaperSweepTransition: React.FC<{ t: number; dur?: number }> = ({ t,
 };
 
 /** Hidden cut: soft atmospheric cloud / fog veil across transitions. */
-export const CloudVeilTransition: React.FC<{ t: number; dur?: number }> = ({ t, dur = 0.7 }) => {
+export const CloudVeilTransition: React.FC<{ t: SecLike; dur?: number }> = ({ t, dur = 0.7 }) => {
   const look = useLook();
   const { s } = useSec();
-  if (s < t - dur * 0.5 || s > t + dur * 0.5) return null;
-  const o = interpolate(s, [t - dur * 0.5, t, t + dur * 0.5], [0, 0.88, 0], clamp);
+  const t0 = resolveSec(t, 0);
+  if (s < t0 - dur * 0.5 || s > t0 + dur * 0.5) return null;
+  const o = interpolate(s, [t0 - dur * 0.5, t0, t0 + dur * 0.5], [0, 0.88, 0], clamp);
   return (
     <AbsoluteFill
       style={{

@@ -158,3 +158,43 @@ def test_v3_workflow_yaml_and_root_registration():
     assert wf["env"]["PYTHONUNBUFFERED"] == "1"
     root_txt = Path("remotion/src/Root.tsx").read_text(encoding="utf-8")
     assert 'id="LongForm"' in root_txt and 'id="GeneratedDoc"' in root_txt
+
+
+def test_real_tsc_compiles_fallback_and_seclike_toolkit():
+    """Generate the deterministic fallback Chapter_0.tsx into remotion/src/generated/ and run real tsc --noEmit."""
+    rem_dir = Path("remotion")
+    ch_path = rem_dir / "src" / "generated" / "Chapter_0.tsx"
+    reg_path = rem_dir / "src" / "generated" / "chapters.ts"
+    orig_ch = ch_path.read_text(encoding="utf-8")
+    orig_reg = reg_path.read_text(encoding="utf-8")
+
+    sample_plan = {
+        "beats": [
+            {"id": "b1", "type": "date_card", "start_s": 0.0, "end_s": 3.0, "world_x": 960, "world_y": 540, "headline": "Paris 1925", "kicker": "CASE FILE", "stamp": "CLASSIFIED"},
+            {"id": "b2", "type": "hero_print", "start_s": 3.0, "end_s": 6.0, "world_x": 2100, "world_y": 600, "headline": "Eiffel Tower"},
+            {"id": "b3", "type": "document_highlight", "start_s": 6.0, "end_s": 9.0, "world_x": 3200, "world_y": 700, "headline": "Secret auction of 7,000 tons of scrap iron.", "highlight_phrase": "7,000 tons"},
+            {"id": "b4", "type": "animated_map", "start_s": 9.0, "end_s": 12.0, "world_x": 2600, "world_y": 1700},
+            {"id": "b5", "type": "broll_video", "start_s": 12.0, "end_s": 15.0, "world_x": 1400, "world_y": 1700, "kicker": "ARCHIVE"},
+            {"id": "b6", "type": "custom_svg", "start_s": 15.0, "end_s": 18.0, "world_x": 960, "world_y": 1600},
+            {"id": "b7", "type": "metric_callout", "start_s": 18.0, "end_s": 21.0, "world_x": 1900, "world_y": 1100, "headline": "Scrap Iron", "metric": {"from": 0, "to": 7000, "unit": "tons"}},
+            {"id": "b8", "type": "timeline_track", "start_s": 21.0, "end_s": 24.0, "world_x": 3000, "world_y": 1200, "headline": "Escape to Vienna"},
+        ],
+        "sfx_cues": [{"t": 0.2, "sfx": "stamp_slam", "gain_db": -12}],
+    }
+    sample_manifest = {
+        "textures": {"desk": "v3_demo/desk.jpg", "paper": "v3_demo/paper.jpg", "mapplate": "v3_demo/mapplate.jpg"},
+        "photos": [{"src": "v3_demo/p01.jpg", "aspect": 1.45}],
+        "videos": [{"src": "v3_demo/broll_01.mp4", "duration_s": 6.0}],
+    }
+
+    try:
+        tsx, cues = director_code._build_fallback_chapter_tsx(0, sample_plan, sample_manifest, 24.0)
+        assert "|| undefined" not in tsx
+        assert cues
+        ch_path.write_text(tsx, encoding="utf-8")
+        director_code.update_chapters_registry([0], ch_path.parent)
+        ok, out = director_code.run_tsc_check(rem_dir)
+        assert ok, f"Fallback Chapter_0.tsx failed tsc:\n{out}"
+    finally:
+        ch_path.write_text(orig_ch, encoding="utf-8")
+        reg_path.write_text(orig_reg, encoding="utf-8")

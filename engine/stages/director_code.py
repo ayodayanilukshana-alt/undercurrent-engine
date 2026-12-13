@@ -31,6 +31,7 @@ Imports:
   } from "../toolkit";
 
 Key Prop Signatures:
+    - useSec(): returns { f, fps, s, durationS, fr } — ALWAYS destructure `const { f, fps, s, durationS, fr } = useSec();` (NOT a number!).
   - CameraWorld: { keys: K[] ({ t: number; x: number; y: number; z?: number; r?: number; rx?: number; ry?: number }[]), children }
   - ThreeStage: { w?: number; h?: number; deskSrc?: string }
   - Gate: { shakes?: number[]; children }
@@ -132,6 +133,34 @@ def update_chapters_registry(chapter_ids: list[int | str], generated_dir: Path) 
     return reg_path
 
 
+def _format_numbered_error_context(tsc_out: str, tsx_code: str, chapter_idx: int) -> str:
+    """Extract numbered source lines around every TypeScript error line in Chapter_<N>.tsx."""
+    lines = tsx_code.splitlines()
+    err_lines: list[int] = []
+    pat = re.compile(rf"Chapter_{chapter_idx}\.tsx[(\:](\d+)")
+    for m in pat.finditer(tsc_out):
+        ln = int(m.group(1))
+        if ln not in err_lines:
+            err_lines.append(ln)
+    if not err_lines:
+        err_lines = [1]
+
+    blocks: list[str] = []
+    seen_ranges: list[tuple[int, int]] = []
+    for ln in err_lines[:6]:
+        lo = max(1, ln - 4)
+        hi = min(len(lines), ln + 4)
+        if any(a <= ln <= b for a, b in seen_ranges):
+            continue
+        seen_ranges.append((lo, hi))
+        snippet = "\n".join(
+            f"{'>' if i == ln else ' '} {i:3d} | {lines[i - 1]}"
+            for i in range(lo, hi + 1)
+        )
+        blocks.append(snippet)
+    return "\n---\n".join(blocks)
+
+
 def _validate_beat_plan(raw, duration_s: float) -> dict:
     data = parse_llm_json(raw)
     if not isinstance(data, dict):
@@ -197,9 +226,12 @@ def _build_fallback_chapter_tsx(chapter_idx: int, plan: dict, manifest: dict, du
     cam_lines.append(f"  {{ t: {end_t}, x: {float(last_b.get('world_x') or 960):.0f}, y: {float(last_b.get('world_y') or 540):.0f}, z: 1.08, r: 0, rx: 0.4, ry: 0 }},")
 
     tex = manifest.get("textures") or {}
-    desk_src = json.dumps(tex.get("desk") or "")
-    paper_src = json.dumps(tex.get("paper") or "")
-    map_plate_src = json.dumps(tex.get("mapplate") or "")
+    desk_val = str(tex.get("desk") or "").strip()
+    paper_val = str(tex.get("paper") or "").strip()
+    map_plate_val = str(tex.get("mapplate") or "").strip()
+    desk_prop = f" deskSrc={json.dumps(desk_val)}" if desk_val else ""
+    paper_prop = f" paperSrc={json.dumps(paper_val)}" if paper_val else ""
+    map_plate_prop = f" mapPlateSrc={json.dumps(map_plate_val)}" if map_plate_val else ""
     photos = manifest.get("photos") or []
     videos = manifest.get("videos") or []
 
@@ -233,7 +265,7 @@ def _build_fallback_chapter_tsx(chapter_idx: int, plan: dict, manifest: dict, du
             elements.append(f'        <BrollVideo src={{{json.dumps(vid["src"])}}} x={{{wx:.0f}}} y={{{wy:.0f}}} w={{1080}} t={{{st}}} dur={{{dur}}} label={{{kicker}}} />')
             sfx_cues.append({"t": st, "sfx": "film_flash", "gain_db": -15})
         elif bt == "animated_map":
-            elements.append(f'        <AnimatedMap x={{{wx - 700:.0f}}} y={{{wy - 420:.0f}}} s={{0.58}} mapPlateSrc={{{map_plate_src}}} paperSrc={{{paper_src}}} highlightIds={{["france", "europe"]}} markers={{[{{ x: 1180, y: 540, t: {round(st + 0.3, 2)}, label: "ARCHIVE" }}]}} />')
+            elements.append(f'        <AnimatedMap x={{{wx - 700:.0f}}} y={{{wy - 420:.0f}}} s={{0.58}}{map_plate_prop}{paper_prop} highlightIds={{["france", "europe"]}} markers={{[{{ x: 1180, y: 540, t: {round(st + 0.3, 2)}, label: "ARCHIVE" }}]}} />')
             sfx_cues.append({"t": round(st + 0.3, 2), "sfx": "map_burst", "gain_db": -14})
         elif bt == "metric_callout":
             met = b.get("metric") or {}
@@ -248,7 +280,7 @@ def _build_fallback_chapter_tsx(chapter_idx: int, plan: dict, manifest: dict, du
             elements.append(f'        <CustomSVGStage x={{{wx:.0f}}} y={{{wy:.0f}}} w={{880}} h={{520}} t={{{st}}}><GearsIcon x={{280}} y={{260}} r={{78}} speed={{1.5}} /><GearsIcon x={{460}} y={{260}} r={{58}} speed={{-2.0}} /></CustomSVGStage>')
             sfx_cues.append({"t": st, "sfx": "whoosh_deep", "gain_db": -15})
         elif ph:
-            elements.append(f'        <ArchivalPrint src={{{json.dumps(ph["src"])}}} aspect={{{float(ph.get("aspect") or 1.45):.3f}}} w={{840}} keys={{[{{ t: {st}, x: {wx:.0f}, y: {wy:.0f}, r: {(-2.0 if idx % 2 else 2.2)} }}]}} t0={{{st}}} paperSrc={{{paper_src}}} caption={{{headline}}} />')
+            elements.append(f'        <ArchivalPrint src={{{json.dumps(ph["src"])}}} aspect={{{float(ph.get("aspect") or 1.45):.3f}}} w={{840}} keys={{[{{ t: {st}, x: {wx:.0f}, y: {wy:.0f}, r: {(-2.0 if idx % 2 else 2.2)} }}]}} t0={{{st}}}{paper_prop} caption={{{headline}}} />')
             sfx_cues.append({"t": st, "sfx": "whoosh_paper", "gain_db": -13})
         else:
             elements.append(f'        <TypewriterStamp kicker={{{kicker}}} headline={{{headline}}} t={{{st}}} x={{{wx:.0f}}} y={{{wy:.0f}}} />')
@@ -268,7 +300,7 @@ def _build_fallback_chapter_tsx(chapter_idx: int, plan: dict, manifest: dict, du
         "  return (\n"
         f"    <Gate shakes={{{json.dumps(shakes)}}}>\n"
         "      <CameraWorld keys={CAM}>\n"
-        f"        <ThreeStage w={{6400}} h={{4200}} deskSrc={{{desk_src} || undefined}} />\n"
+        f"        <ThreeStage w={{6400}} h={{4200}}{desk_prop} />\n"
         + "\n".join(elements)
         + "\n      </CameraWorld>\n"
         "    </Gate>\n"
@@ -354,11 +386,13 @@ def generate_chapter(
     ok_tsc, tsc_out = run_tsc_check(remotion_dir)
     while not ok_tsc and repairs < max_tsc_retries:
         repairs += 1
-        ts_log(f"[WARN] director tsc error on Chapter_{chapter_idx}.tsx (retry {repairs}/{max_tsc_retries}): {tsc_out[:240]}")
+        ts_log(f"[WARN] director tsc error on Chapter_{chapter_idx}.tsx (retry {repairs}/{max_tsc_retries}):\n{tsc_out[:1200]}")
+        numbered_ctx = _format_numbered_error_context(tsc_out, tsx_code, chapter_idx)
         rep_prompt = fill_prompt(
             repair_tmpl,
             chapter_index=chapter_idx,
-            tsc_errors=tsc_out[:2500],
+            tsc_errors=tsc_out[:2000],
+            numbered_context=numbered_ctx,
             tsx_code=tsx_code,
         )
         rep_holder: dict = {}

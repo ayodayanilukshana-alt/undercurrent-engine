@@ -1,7 +1,19 @@
 import React from "react";
 import { Img, OffthreadVideo, interpolate, spring, staticFile } from "remotion";
 import { WORLD_FEATURES } from "../data/worldGeo";
-import { clamp, ease, kf, type K, useProg, useSec, useLook } from "./world";
+import {
+  clamp,
+  ease,
+  type FrameLike,
+  kf,
+  type K,
+  resolveFrame,
+  resolveSec,
+  type SecLike,
+  useProg,
+  useSec,
+  useLook,
+} from "./world";
 
 export function resolveAssetSrc(src: string): string {
   if (!src) return "";
@@ -51,7 +63,8 @@ export const ArchivalPrint: React.FC<{
   aspect?: number;
   w: number;
   keys: K[];
-  t0: number;
+  t0: SecLike;
+  frame?: FrameLike;
   from?: [number, number, number];
   pin?: boolean;
   paperSrc?: string;
@@ -63,6 +76,7 @@ export const ArchivalPrint: React.FC<{
   w,
   keys,
   t0,
+  frame,
   from = [0, -90, 7],
   pin = true,
   paperSrc,
@@ -70,10 +84,13 @@ export const ArchivalPrint: React.FC<{
   children,
 }) => {
   const look = useLook();
-  const { f, s, fr, fps } = useSec();
-  if (f < fr(t0)) return null;
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const s = f / fps;
+  const tStart = resolveSec(t0, 0);
+  if (f < fr(tStart)) return null;
 
-  const p = spring({ frame: f - fr(t0), fps, config: look.motion.printSpring });
+  const p = spring({ frame: f - fr(tStart), fps, config: look.motion.printSpring });
   const { b, W, H } = printBox(w, aspect, look.shape.printBorderRatio);
   const x = kf(keys, s, "x", 960) + (1 - p) * from[0];
   const y = kf(keys, s, "y", 540) + (1 - p) * from[1];
@@ -168,18 +185,22 @@ export const BrollVideo: React.FC<{
   y: number;
   w: number;
   h?: number;
-  t: number;
+  t: SecLike;
+  frame?: FrameLike;
   dur?: number;
   rot?: number;
   muted?: boolean;
   label?: string;
-}> = ({ src, x, y, w, h, t, dur = 6, rot = 0, muted = true, label }) => {
+}> = ({ src, x, y, w, h, t, frame, dur = 6, rot = 0, muted = true, label }) => {
   const look = useLook();
-  const { f, fr, fps, s } = useSec();
-  if (f < fr(t)) return null;
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const s = f / fps;
+  const t0 = resolveSec(t, 0);
+  if (f < fr(t0)) return null;
   const height = h ?? Math.round((w * 9) / 16);
-  const sp = spring({ frame: f - fr(t), fps, config: look.motion.snappySpring });
-  const push = interpolate(s, [t, t + dur], [1.02, 1.12], clamp);
+  const sp = spring({ frame: f - fr(t0), fps, config: look.motion.snappySpring });
+  const push = interpolate(s, [t0, t0 + dur], [1.02, 1.12], clamp);
 
   return (
     <div
@@ -259,16 +280,17 @@ export const mapXY = (m: MapData, lon: number, lat: number): [number, number] =>
   (m.proj.latTop - lat) * m.proj.k,
 ];
 
-export const CountryFocus: React.FC<{ d: string; t: number; rgb: string; id: string }> = ({
+export const CountryFocus: React.FC<{ d: string; t: SecLike; rgb: string; id: string }> = ({
   d,
   t,
   rgb,
   id,
 }) => {
   const { s } = useSec();
-  const p = interpolate(s, [t, t + 0.45], [0, 1], { ...clamp, easing: ease });
+  const t0 = resolveSec(t, 0);
+  const p = interpolate(s, [t0, t0 + 0.45], [0, 1], { ...clamp, easing: ease });
   if (p <= 0 || !d) return null;
-  const pulse = interpolate(s, [t, t + 0.35, t + 1.2], [0, 1, 0.55], clamp);
+  const pulse = interpolate(s, [t0, t0 + 0.35, t0 + 1.2], [0, 1, 0.55], clamp);
   return (
     <g>
       <defs>
@@ -285,16 +307,17 @@ export const CountryFocus: React.FC<{ d: string; t: number; rgb: string; id: str
 
 export const RouteLine: React.FC<{
   d: string;
-  t: number;
+  t: SecLike;
   dur: number;
   color?: string;
   width?: number;
 }> = ({ d, t, dur, color, width = 7 }) => {
   const look = useLook();
   const c = color || look.colors.accent;
-  const p = useProg(t, dur);
+  const t0 = resolveSec(t, 0);
+  const p = useProg(t0, dur);
   if (p <= 0) return null;
-  const uid = `mask-${Math.round(t * 100)}`;
+  const uid = `mask-${Math.round(t0 * 100)}`;
   return (
     <g>
       <defs>
@@ -307,7 +330,7 @@ export const RouteLine: React.FC<{
   );
 };
 
-export const PulseMarker: React.FC<{ x: number; y: number; t: number; r?: number; label?: string }> = ({
+export const PulseMarker: React.FC<{ x: number; y: number; t: SecLike; r?: number; label?: string }> = ({
   x,
   y,
   t,
@@ -316,9 +339,10 @@ export const PulseMarker: React.FC<{ x: number; y: number; t: number; r?: number
 }) => {
   const look = useLook();
   const { s } = useSec();
-  if (s < t) return null;
-  const ph = ((s - t) % 1.2) / 1.2;
-  const pop = interpolate(s, [t, t + 0.25], [0, 1], clamp);
+  const t0 = resolveSec(t, 0);
+  if (s < t0) return null;
+  const ph = ((s - t0) % 1.2) / 1.2;
+  const pop = interpolate(s, [t0, t0 + 0.25], [0, 1], clamp);
   return (
     <g transform={`translate(${x},${y})`}>
       <circle r={r * (1 + ph * 3)} fill="none" stroke={look.colors.accent} strokeWidth={4} opacity={(1 - ph) * pop} />
@@ -368,8 +392,8 @@ export const AnimatedMap: React.FC<{
   mapPlateSrc?: string;
   paperSrc?: string;
   highlightIds?: string[];
-  routes?: { d: string; t: number; dur: number; color?: string }[];
-  markers?: { x: number; y: number; t: number; label?: string }[];
+  routes?: { d: string; t: SecLike; dur: number; color?: string }[];
+  markers?: { x: number; y: number; t: SecLike; label?: string }[];
   svg?: React.ReactNode;
   children?: React.ReactNode;
 }> = ({
@@ -487,9 +511,11 @@ export const AnimatedMap: React.FC<{
 };
 
 // ================= CUSTOM VECTOR STAGE & DOCUMENTARY SVG ACTORS =================
-const usePop = (t: number) => {
-  const { f, fr, fps } = useSec();
-  return f < fr(t) ? 0 : spring({ frame: f - fr(t), fps, config: { damping: 10, stiffness: 220, mass: 0.6 } });
+const usePop = (t: SecLike, frame?: FrameLike) => {
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
+  return f < fr(t0) ? 0 : spring({ frame: f - fr(t0), fps, config: { damping: 10, stiffness: 220, mass: 0.6 } });
 };
 
 export const CustomSVGStage: React.FC<{
@@ -498,14 +524,17 @@ export const CustomSVGStage: React.FC<{
   w?: number;
   h?: number;
   rot?: number;
-  t?: number;
+  t?: SecLike;
+  frame?: FrameLike;
   card?: boolean;
   children: React.ReactNode;
-}> = ({ x, y, w = 960, h = 620, rot = 0, t = 0, card = true, children }) => {
+}> = ({ x, y, w = 960, h = 620, rot = 0, t = 0, frame, card = true, children }) => {
   const look = useLook();
-  const { f, fr, fps } = useSec();
-  if (f < fr(t)) return null;
-  const sp = t > 0 ? spring({ frame: f - fr(t), fps, config: look.motion.snappySpring }) : 1;
+  const { f: curF, fr, fps } = useSec();
+  const f = resolveFrame(frame, curF);
+  const t0 = resolveSec(t, 0);
+  if (f < fr(t0)) return null;
+  const sp = t0 > 0 ? spring({ frame: f - fr(t0), fps, config: look.motion.snappySpring }) : 1;
 
   return (
     <div
@@ -531,7 +560,7 @@ export const CustomSVGStage: React.FC<{
   );
 };
 
-export const PlaneIcon: React.FC<{ a: [number, number]; b: [number, number]; t: number; t2: number; size?: number }> = ({
+export const PlaneIcon: React.FC<{ a: [number, number]; b: [number, number]; t: SecLike; t2: SecLike; size?: number }> = ({
   a,
   b,
   t,
@@ -540,13 +569,15 @@ export const PlaneIcon: React.FC<{ a: [number, number]; b: [number, number]; t: 
 }) => {
   const look = useLook();
   const { s, f } = useSec();
-  const pop = usePop(t);
-  if (pop <= 0 || s > t2 + 0.1) return null;
-  const u = interpolate(s, [t, t2], [0, 1], clamp);
+  const tStart = resolveSec(t, 0);
+  const tEnd = resolveSec(t2, tStart + 1);
+  const pop = usePop(tStart);
+  if (pop <= 0 || s > tEnd + 0.1) return null;
+  const u = interpolate(s, [tStart, tEnd], [0, 1], clamp);
   const x = a[0] + (b[0] - a[0]) * u;
   const y = a[1] + (b[1] - a[1]) * u;
   const ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-  const fade = interpolate(s, [t2 - 0.25, t2], [1, 0], clamp);
+  const fade = interpolate(s, [tEnd - 0.25, tEnd], [1, 0], clamp);
   const ink = "#2a2118";
   return (
     <g opacity={fade}>

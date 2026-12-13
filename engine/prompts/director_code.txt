@@ -9,15 +9,35 @@ AVAILABLE ASSETS (ONLY use these exact local static paths & aspects; NEVER inven
 TOOLKIT API (import ONLY from "react", "remotion", and "../toolkit"):
 {toolkit_api}
 
+CANONICAL EXAMPLE (follow this exact hook destructuring and prop style!):
+```tsx
+import React from "react";
+import { interpolate } from "remotion";
+import { ArchivalPrint, CameraWorld, DocumentHighlight, Gate, ThreeStage, TypewriterStamp, useSec, type K } from "../toolkit";
+const CAM: K[] = [{ t: 0, x: 960, y: 540, z: 1 }, { t: 4.5, x: 2100, y: 620, z: 1.06 }];
+export const Chapter_0: React.FC<{ startS?: number }> = () => {
+  const { f, fps, s, durationS, fr } = useSec(); // NOTE: useSec() returns an object, NEVER pass it as a number!
+  const glow = interpolate(s, [0, Math.max(1, durationS)], [0.2, 0.8]);
+  return (
+    <Gate shakes={[1.0]}>
+      <CameraWorld keys={CAM}>
+        <ThreeStage w={5200} h={3200} />
+        <TypewriterStamp kicker="ARCHIVE" headline="Paris 1925" stampText="CLASSIFIED" t={0.2} stampT={1.0} x={960} y={540} />
+        <ArchivalPrint src="v3_demo/p01.jpg" aspect={1.45} w={840} keys={[{ t: 3.5, x: 2100, y: 620, r: -2 }]} t0={3.5} caption="Evidence" />
+        <DocumentHighlight title="PRESS" excerpt="Iron tower auctioned quietly." highlightPhrase="auctioned" x={2100} y={700} t={5.2} dur={2.4} />
+      </CameraWorld>
+    </Gate>
+  );
+};
+export default Chapter_0;
+```
+
 STRICT CODING RULES:
 1. File MUST export `export const Chapter_{chapter_index}: React.FC<{{ startS?: number }}> = () => {{ ... }};` AND `export default Chapter_{chapter_index};`.
-2. Pure deterministic function of time/frame via `useSec()`, `useProg()`, `interpolate()`, `spring()`. NEVER use `Math.random()`, `Date.now()`, `fetch()`, `setTimeout`, or any external URL.
-3. Wrap the scene in `<Gate shakes={{[...]}}><CameraWorld keys={{CAM}}><ThreeStage w={{5200}} h={{3200}} deskSrc={{...}} /> ... </CameraWorld></Gate>` (note: do NOT render `<Audio>` or `<FilmLayer>` inside Chapter_{chapter_index}, because `GeneratedDoc` renders them globally!).
-4. Make every beat visually distinct and alive across `0..{duration_s}` seconds:
-   - Never leave empty dark space > 0.4s.
-   - Use spread-out world positions matching `CAM` keys so the camera glides cleanly without clipping text.
-   - Keep text crisp, concise, and free of raw internal IDs (`c1`, `s2`).
-5. Use `CAM` of type `K[]` with strictly ascending `t` values (no duplicate `t` values in `CAM`!).
+2. Pure deterministic function of time/frame via destructured `const {{ f, fps, s, durationS, fr }} = useSec();` (or `useProg(t, dur)`). NEVER pass the `useSec()` object itself where a `number` is expected. NEVER use `Math.random()`, `Date.now()`, `fetch()`, `setTimeout`, or any external URL.
+3. Wrap the scene in `<Gate shakes={{[...]}}><CameraWorld keys={{CAM}}><ThreeStage w={{5200}} h={{3200}} deskSrc="..." /> ... </CameraWorld></Gate>` (omit `deskSrc` if none; NEVER write `"..." || undefined`!). Do NOT render `<Audio>` or `<FilmLayer>`.
+4. Make every beat visually distinct and alive across `0..{duration_s}` seconds with zero empty dark gaps > 0.4s and strictly ascending `t` in `CAM`.
+5. Keep text crisp, concise, and free of raw internal IDs (`c1`, `s2`).
 
 OUTPUT FORMAT:
 Return ONLY valid JSON:
