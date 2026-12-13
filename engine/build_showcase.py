@@ -1,9 +1,6 @@
 """Build the 30-second 4-world showcase props, fetch public-domain media, and mix voice+music+SFX."""
-import asyncio
 import json
 from pathlib import Path
-import shutil
-import subprocess
 import sys
 
 _ENGINE_DIR = str(Path(__file__).resolve().parent)
@@ -11,8 +8,8 @@ if _ENGINE_DIR not in sys.path:
     sys.path.insert(0, _ENGINE_DIR)
 
 import audio_sfx
-import edge_tts
 import media_fetcher
+from stages import tts
 
 ROOT = Path(__file__).resolve().parent.parent
 PROPS_PATH = ROOT / "remotion" / "test" / "sample_props.json"
@@ -199,24 +196,6 @@ SHOWCASE_BEATS = [
 ]
 
 
-async def _edge_synth_beat(text: str, out_mp3: Path, voice: str = "en-US-AndrewMultilingualNeural", rate: str = "+6%") -> None:
-    comm = edge_tts.Communicate(text, voice=voice, rate=rate)
-    with out_mp3.open("wb") as fp:
-        async for chunk in comm.stream():
-            if chunk["type"] == "audio":
-                fp.write(chunk["data"])
-
-
-def _probe_dur(path: Path) -> float:
-    out = subprocess.check_output(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
-        stdin=subprocess.DEVNULL,
-        text=True,
-        timeout=60,
-    ).strip()
-    return float(out)
-
-
 def build_showcase(out_dir: str | Path = ROOT / "out") -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -227,40 +206,11 @@ def build_showcase(out_dir: str | Path = ROOT / "out") -> dict:
     media_map = media_fetcher.fetch_media_pack(MEDIA_QUERIES, MEDIA_DIR)
     print(f"Fetched {len(media_map)}/{len(MEDIA_QUERIES)} Wikimedia archival images", flush=True)
 
-    # 2. Synthesize dramatic narration beat-by-beat with edge-tts + measure exact durations
-    beat_wavs: list[Path] = []
-    beat_durs: list[float] = []
-    for idx, beat in enumerate(SHOWCASE_BEATS):
-        mp3_p = audio_work / f"beat_{idx:02d}.mp3"
-        wav_p = audio_work / f"beat_{idx:02d}.wav"
-        asyncio.run(_edge_synth_beat(beat["narration"], mp3_p))
-        subprocess.run(
-            [
-                "ffmpeg", "-nostdin", "-y", "-i", str(mp3_p),
-                "-af", "silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,apad=pad_dur=0.22",
-                "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav_p),
-            ],
-            check=True,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=60,
-        )
-        mp3_p.unlink(missing_ok=True)
-        beat_wavs.append(wav_p)
-        beat_durs.append(round(_probe_dur(wav_p), 3))
-
+    # 2. Synthesize narration with unified 3-layer zero-fail TTS (Gemini -> sequential edge-tts -> Piper TTS)
     voice_wav = out / "showcase_voice.wav"
-    concat_txt = audio_work / "concat.txt"
-    concat_txt.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in beat_wavs), encoding="utf-8")
-    subprocess.run(
-        ["ffmpeg", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", str(voice_wav)],
-        check=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        timeout=60,
-    )
+    tts_sentences = [{"id": b["id"], "text": b["narration"]} for b in SHOWCASE_BEATS]
+    tts_res = tts.synthesize_sentences_3layer(tts_sentences, "en", voice_wav, work_dir=audio_work)
+    beat_durs = tts_res["sentence_durations"]
 
     # 3. Build exact frame-aligned scenes matching narration timings
     props_doc = json.loads(PROPS_PATH.read_text(encoding="utf-8"))
@@ -293,8 +243,18 @@ def build_showcase(out_dir: str | Path = ROOT / "out") -> dict:
     mix_wav = out / "showcase_mix.wav"
     audio_sfx.mix_documentary_audio(voice_wav, props_doc["scenes_data"], mix_wav, work_dir=audio_work)
     total_frames = round(cursor * 24)
-    print(f"Showcase ready: {len(scenes)} beats, {cursor:.2f}s ({total_frames} frames @ 24fps), mix={mix_wav}", flush=True)
-    return {"duration_s": cursor, "total_frames": total_frames, "mix_wav": str(mix_wav), "media_count": len(media_map)}
+    print(
+        f"Showcase ready: {len(scenes)} beats, {cursor:.2f}s ({total_frames} frames @ 24fps), "
+        f"tts={tts_res['engine']} ({tts_res['voice']}), mix={mix_wav}",
+        flush=True,
+    )
+    return {
+        "duration_s": cursor,
+        "total_frames": total_frames,
+        "mix_wav": str(mix_wav),
+        "media_count": len(media_map),
+        "tts_engine": tts_res["engine"],
+    }
 
 
 if __name__ == "__main__":

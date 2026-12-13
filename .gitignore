@@ -7,5 +7,6 @@ out/
 __pycache__/
 *.pyc
 .pytest_cache/
+.cache/
 node_modules/
 remotion/out/

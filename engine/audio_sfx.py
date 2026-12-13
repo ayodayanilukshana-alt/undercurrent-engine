@@ -281,9 +281,10 @@ def mix_documentary_audio(
 
     sfx_wav = build_sfx_track(total_dur, plan_sfx_events(scenes_data), wdir / "sfx", wdir / "sfx_track.wav")
 
-    # Voice EQ/comp -> sidechain duck music -> amix voice + ducked music + sfx -> -14 LUFS loudnorm
+    # Voice EQ/comp (80Hz highpass + warm presence + 3.2kHz clarity) -> sidechain duck music -> amix -> -14 LUFS
     filter_complex = (
-        "[0:a]aresample=48000,highpass=f=85,acompressor=threshold=-18dB:ratio=3:attack=10:release=140[v];"
+        "[0:a]aresample=48000,highpass=f=80,equalizer=f=180:t=q:w=1.2:g=2.5,"
+        "equalizer=f=3200:t=q:w=1.4:g=2.2,acompressor=threshold=-18dB:ratio=3:attack=10:release=140[v];"
         "[1:a]aresample=48000,volume=0.38[m];"
         "[m][v]sidechaincompress=threshold=0.04:ratio=7:attack=20:release=350[duck];"
         "[2:a]aresample=48000,volume=0.55[sfx];"

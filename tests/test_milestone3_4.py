@@ -328,9 +328,54 @@ def test_tts_gemini_circuit_breaker_trips_after_two_failures(monkeypatch, tmp_pa
         tts._synth_gemini_with_circuit_breaker(sentences, "en", tmp_path / "g")
     assert len(gem_calls) == 2
 
-    wavs, durs, eng, _ = tts._synth_edge_concurrent(sentences, "en", tmp_path / "e")
-    assert eng == "edge-tts"
+    wavs, durs, eng, _ = tts._synth_edge_sequential(sentences, "en", tmp_path / "e")
+    assert eng == "edge"
     assert len(wavs) == 15 and len(edge_calls) == 15
+
+
+def test_tts_3layer_falls_back_on_edge_connection_closed(monkeypatch, tmp_path):
+    from edge_tts.exceptions import ConnectionClosedBeforeAudio
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_TTS_DELAY_S", "0")
+    monkeypatch.setattr(tts.time, "sleep", lambda _: None)
+    monkeypatch.setattr(tts, "call_gemini_tts", lambda text, lang, voice, out_wav: (False, "http_429"))
+    monkeypatch.setattr(tts, "_concat_wavs", lambda wavs, out_wav: _write_tiny_wav(out_wav, max(0.2, len(wavs) * 0.2)))
+    monkeypatch.setattr(tts, "probe_duration", lambda p: 0.4)
+
+    def raise_1006(text, lang, out_wav, voice_pair=None):
+        raise ConnectionClosedBeforeAudio("The service closed the connection before sending any audio (close code 1006)")
+
+    piper_calls = []
+
+    def ok_piper(text, lang, out_wav):
+        piper_calls.append(text)
+        _write_tiny_wav(out_wav, 0.2)
+        return "en_US-ryan-high"
+
+    monkeypatch.setattr(tts, "call_edge_tts", raise_1006)
+    monkeypatch.setattr(tts, "call_piper_tts", ok_piper)
+
+    sentences = [{"id": "s1", "text": "First sentence."}, {"id": "s2", "text": "Second sentence."}]
+    res = tts.synthesize_sentences_3layer(sentences, "en", tmp_path / "narration.wav", work_dir=tmp_path)
+    assert res["engine"] == "piper"
+    assert res["voice"] == "en_US-ryan-high"
+    assert len(piper_calls) == 2
+
+    # Also verify edge-tts tries next voice when first voice drops with 1006
+    voice_attempts = []
+
+    def edge_second_voice_ok(text, lang, out_wav):
+        voice_attempts.append(text)
+        if len(voice_attempts) == 1:
+            raise ConnectionClosedBeforeAudio("close code 1006")
+        _write_tiny_wav(out_wav, 0.2)
+        return "en-GB-RyanNeural(+0%)"
+
+    monkeypatch.setattr(tts, "call_edge_tts", edge_second_voice_ok)
+    res2 = tts.synthesize_sentences_3layer(sentences, "en", tmp_path / "narration2.wav", work_dir=tmp_path / "w2")
+    assert res2["engine"] == "edge"
+    assert res2["voice"] == "en-GB-RyanNeural(+0%)"
 
 
 def test_zero_spend_chains_only_confirmed_live_models():
@@ -564,7 +609,7 @@ def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
     assert job_row["srt_key"] == f"job-{job_id}/captions.srt"
 
     timed = json.loads(store.files[(f"job-{job_id}", "script_timed.json")].decode("utf-8"))
-    assert timed["tts_engine"] == "edge-tts"
+    assert timed["tts_engine"] == "edge"
     assert timed["total_duration_s"] == 27.5
     assert len(timed["sentences"]) == 110
     assert (f"job-{job_id}", "narration.wav") in store.files

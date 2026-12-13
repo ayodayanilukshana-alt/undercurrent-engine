@@ -2,5 +2,6 @@ pyyaml
 jsonschema
 pytest
 requests
-edge-tts>=6.1.12
+edge-tts>=7.0.0
+piper-tts>=1.2.0
 numpy
