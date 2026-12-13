@@ -38,6 +38,18 @@ jobs:
           JOB_ID=$(python engine/create_test_job.py --channel "${{ inputs.channel_slug }}" --mode "${{ inputs.mode }}")
           echo "job_id=$JOB_ID" >> "$GITHUB_OUTPUT"
           echo "Created test job: $JOB_ID"
+      - name: Diagnose Relay /v1/models availability
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "engine")
+          from llm_router import RelayClient
+
+          client = RelayClient()
+          models = client.list_models(force=True)
+          print(f"Relay /v1/models returned {len(models)} model(s):")
+          print(", ".join(models) if models else "(none)")
+          PY
       - name: Run stages topic through tts
         run: python engine/run_stages.py --job "${{ steps.job.outputs.job_id }}" --upto tts --mode "${{ inputs.mode }}"
       - name: Print pipeline summary

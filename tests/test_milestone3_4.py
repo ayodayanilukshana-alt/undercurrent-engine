@@ -159,7 +159,7 @@ def test_relay_client_http_and_missing_key(monkeypatch):
     monkeypatch.delenv("RELAY_KEY", raising=False)
     rc = RelayClient()
     with pytest.raises(RouterError, match="RELAY_API_KEY"):
-        rc("hy4flash", "hello")
+        rc("deepseek-v4-flash", "hello")
 
     captured = {}
 
@@ -176,23 +176,81 @@ def test_relay_client_http_and_missing_key(monkeypatch):
             if self.status_code >= 400:
                 raise RuntimeError(f"HTTP {self.status_code}")
 
+    def fake_get(url, headers=None, timeout=None):
+        captured["models_url"] = url
+        return _Resp(200, {"data": [{"id": "deepseek/deepseek-v4-flash"}, {"id": "qwen3.8-max"}]})
+
     def fake_post(url, headers=None, json=None, timeout=None):
         captured["url"] = url
         captured["headers"] = headers
         captured["payload"] = json
         return _Resp(200, {"choices": [{"message": {"content": '{"ok": true}'}}]})
 
+    monkeypatch.setattr("llm_router.requests.get", fake_get)
     monkeypatch.setattr("llm_router.requests.post", fake_post)
     monkeypatch.setenv("RELAY_API_KEY", "rly-secret")
-    out = LLMRouter("zero_spend").run("topic_discovery", "pick a topic")
-    assert out["model"] == "hy4flash"
+    router = LLMRouter("zero_spend")
+    out = router.run("topic_discovery", "pick a topic")
+    assert out["model"] == "deepseek/deepseek-v4-flash"
     assert out["output"] == '{"ok": true}'
+    assert router.spent_ratio == pytest.approx(0.1)
+    assert captured["models_url"] == "https://api.relaymodels.com/v1/models"
     assert captured["url"] == "https://api.relaymodels.com/v1/chat/completions"
     assert captured["headers"]["Authorization"] == "Bearer rly-secret"
 
 
+def test_relay_discovery_cheapest_fallback_and_gemini_overflow(monkeypatch):
+    class _Resp:
+        def __init__(self, code, data):
+            self.status_code = code
+            self._data = data
+            self.text = json.dumps(data)
+
+        def json(self):
+            return self._data
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+    # Case 1: none of topic_discovery's hardcoded IDs exist, falls back to cheapest <=0.3 model in RATIO
+    monkeypatch.setattr(
+        "llm_router.requests.get",
+        lambda *a, **kw: _Resp(200, {"data": [{"id": "claude-sonnet-5"}, {"id": "vendor/qwen3.7-max"}, {"id": "muse-spark-1.2"}]}),
+    )
+    posted_models = []
+
+    def post_ok(url, headers=None, json=None, timeout=None):
+        posted_models.append(json["model"])
+        return _Resp(200, {"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr("llm_router.requests.post", post_ok)
+    monkeypatch.setenv("RELAY_API_KEY", "rly-secret")
+    r1 = LLMRouter("zero_spend")
+    res1 = r1.run("topic_discovery", "pick")
+    assert res1["model"] == "muse-spark-1.2"
+    assert posted_models == ["muse-spark-1.2"]
+    assert r1.spent_ratio == pytest.approx(0.05)
+
+    # Case 2: Relay models fail -> free Google AI Studio GEMINI_API_KEY overflow at ratio 0.0
+    monkeypatch.setattr("llm_router.time.sleep", lambda _: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-secret")
+
+    def post_relay_fail_gemini_ok(url, headers=None, json=None, timeout=None):
+        if "generativelanguage.googleapis.com" in url:
+            return _Resp(200, {"candidates": [{"content": {"parts": [{"text": '{"fallback":"gemini"}'}]}}]})
+        return _Resp(500, {"error": "relay down"})
+
+    monkeypatch.setattr("llm_router.requests.post", post_relay_fail_gemini_ok)
+    r2 = LLMRouter("zero_spend")
+    res2 = r2.run("topic_discovery", "pick")
+    assert res2["model"].startswith("gemini-free:")
+    assert res2["output"] == '{"fallback":"gemini"}'
+    assert r2.spent_ratio == 0.0
+
+
 def test_router_exclude_models_differs_verifier():
-    chain = LLMRouter("zero_spend").chain("claim_verification", exclude_models={"nemotron-3-ultra"})
+    chain = LLMRouter("zero_spend").chain("claim_verification", exclude_models={"vendor/nemotron-3-ultra"})
     assert "nemotron-3-ultra" not in chain
     assert chain[0] == "qwen3.7-max"
 
