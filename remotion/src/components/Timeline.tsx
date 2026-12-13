@@ -1,8 +1,9 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CardFrame, useTheme } from "../theme";
+import { CardFrame, SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
-import { FramedMedia, FullBleedBackdrop, RedMarkerOval } from "./FramedMedia";
+import { FramedMedia, FullBleedBackdrop } from "./FramedMedia";
+import { HandDrawnCircle } from "./HandDrawnCircle";
 import { SmartText } from "./SmartText";
 
 export interface TimelineEvent {
@@ -49,7 +50,7 @@ export const Timeline: React.FC<TimelineProps> = ({
     <AbsoluteFill>
       <FullBleedBackdrop imageUrl={imageUrl} darkness={0.72} />
 
-      <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center", gap: 36, zIndex: 2 }}>
+      <SafeFrame style={{ justifyContent: "center", gap: 36 }}>
         <div
           style={{
             display: "flex",
@@ -57,22 +58,33 @@ export const Timeline: React.FC<TimelineProps> = ({
             alignItems: "center",
             gap: 36,
             opacity: interpolate(titleSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
-            transform: `translateY(${interpolate(titleSp, [0, 1], [22, 0])}px)`,
+            transform: `translateY(${interpolate(titleSp, [0, 1], [18, 0])}px)`,
           }}
         >
           {title && (
-            <div style={{ fontFamily: theme.fonts.display, fontSize: 60, fontWeight: 900, color: fgColor, flex: 1 }}>
+            <div
+              style={{
+                fontFamily: theme.fonts.display,
+                fontSize: TYPE_SCALE.sectionTitle.fontSize,
+                fontWeight: TYPE_SCALE.sectionTitle.fontWeight,
+                lineHeight: TYPE_SCALE.sectionTitle.lineHeight,
+                maxWidth: TYPE_SCALE.sectionTitle.maxWidth,
+                textWrap: "balance",
+                color: fgColor,
+                flex: 1,
+              }}
+            >
               <SmartText text={title} isDisplay />
             </div>
           )}
           {imageUrl && (
-            <div style={{ width: 320, flexShrink: 0, transform: "rotate(-1.8deg)" }}>
-              <FramedMedia imageUrl={imageUrl} height={180} />
+            <div style={{ width: 280, flexShrink: 0, transform: "rotate(-1.5deg)" }}>
+              <FramedMedia imageUrl={imageUrl} height={160} />
             </div>
           )}
         </div>
 
-        <div style={{ position: "relative", width: "100%", paddingTop: 32, paddingBottom: 24 }}>
+        <div style={{ position: "relative", width: "100%", paddingTop: 28, paddingBottom: 18 }}>
           <div
             style={{
               position: "relative",
@@ -80,7 +92,7 @@ export const Timeline: React.FC<TimelineProps> = ({
               height: Math.max(8, theme.stroke * 2),
               backgroundColor: hexWithAlpha(fgColor, 0.22),
               borderRadius: theme.radius,
-              marginBottom: 48,
+              marginBottom: 44,
             }}
           >
             <div
@@ -102,7 +114,6 @@ export const Timeline: React.FC<TimelineProps> = ({
             }}
           >
             {items.map((ev, i) => {
-              // Stagger milestone pop-ins evenly across 10%..65% of the scene
               const stepFrac = 0.1 + (i / Math.max(1, items.length)) * 0.55;
               const sp = spring({
                 frame: Math.max(0, frame - Math.round(durationInFrames * stepFrac)),
@@ -111,10 +122,10 @@ export const Timeline: React.FC<TimelineProps> = ({
               });
               const isActive = highlight === i || (highlight === undefined && i === items.length - 1);
               const datePill = (
-                <div
+                <span
                   style={{
                     fontFamily: theme.fonts.mono,
-                    fontSize: 42,
+                    fontSize: 34,
                     fontWeight: 800,
                     color: isActive
                       ? theme.world === "vintage_collage"
@@ -124,42 +135,43 @@ export const Timeline: React.FC<TimelineProps> = ({
                   }}
                 >
                   {ev.date}
-                </div>
+                </span>
               );
 
               return (
                 <div
                   key={i}
                   style={{
-                    transform: `translateY(${interpolate(sp, [0, 1], [44, 0])}px) scale(${interpolate(sp, [0, 1], [0.92, 1])})`,
+                    transform: `translateY(${interpolate(sp, [0, 1], [34, 0])}px)`,
                     opacity: interpolate(sp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
                   }}
                 >
                   <div
                     style={{
-                      width: 28,
-                      height: 28,
+                      width: 26,
+                      height: 26,
                       borderRadius: 999,
                       backgroundColor: isActive ? theme.colors.accent1 : theme.colors.accent2,
                       border: `4px solid ${theme.colors.bg}`,
-                      marginTop: -64,
-                      marginBottom: 28,
+                      marginTop: -60,
+                      marginBottom: 24,
                       boxShadow: isActive ? `0 0 18px ${theme.colors.accent1}` : "none",
                     }}
                   />
                   <CardFrame
                     accentBar={isActive}
-                    tiltDeg={theme.world === "vintage_collage" ? (i % 2 === 0 ? -0.7 : 0.7) : 0}
+                    tiltDeg={theme.world === "vintage_collage" ? (i % 2 === 0 ? -0.6 : 0.6) : 0}
                     style={{
-                      padding: "28px 26px",
-                      minHeight: 240,
+                      padding: "28px 28px",
+                      minHeight: 220,
                       display: "flex",
                       flexDirection: "column",
-                      gap: 16,
+                      alignItems: "flex-start",
+                      gap: 18,
                     }}
                   >
-                    {isActive ? <RedMarkerOval delayFrac={Math.min(0.82, stepFrac + 0.18)}>{datePill}</RedMarkerOval> : datePill}
-                    <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.24, color: theme.colors.cardInk }}>
+                    {isActive ? <HandDrawnCircle delayFrac={Math.min(0.82, stepFrac + 0.18)}>{datePill}</HandDrawnCircle> : datePill}
+                    <div style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.32, color: theme.colors.cardInk }}>
                       <SmartText text={ev.label} />
                     </div>
                   </CardFrame>
@@ -170,11 +182,18 @@ export const Timeline: React.FC<TimelineProps> = ({
         </div>
 
         {citation && (
-          <div style={{ fontFamily: theme.fonts.mono, fontSize: 40, fontWeight: 700, color: mutedFg }}>
+          <div
+            style={{
+              fontFamily: theme.fonts.mono,
+              fontSize: TYPE_SCALE.caption.fontSize,
+              fontWeight: TYPE_SCALE.caption.fontWeight,
+              color: mutedFg,
+            }}
+          >
             {citation}
           </div>
         )}
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

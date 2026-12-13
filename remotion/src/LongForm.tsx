@@ -18,10 +18,12 @@ const SceneContent: React.FC<{ scene: SceneItem; sceneIndex: number }> = ({ scen
   const isImpact = IMPACT_COMPONENTS.has(scene.component) || Boolean(scene.props?.impact);
 
   return (
-    <AbsoluteFill>
-      <BackgroundLayer watermarkText={wm} />
+    <AbsoluteFill style={{ overflow: "hidden", maxWidth: 1920, maxHeight: 1080 }}>
+      <CameraRig sceneIndex={sceneIndex} impact={isImpact} variant="media">
+        <BackgroundLayer watermarkText={wm} />
+      </CameraRig>
       <SceneTransition kind={transitionKind} sceneIndex={sceneIndex}>
-        <CameraRig sceneIndex={sceneIndex} impact={isImpact}>
+        <CameraRig sceneIndex={sceneIndex} impact={isImpact} variant="foreground">
           <Component {...scene.props} />
         </CameraRig>
       </SceneTransition>

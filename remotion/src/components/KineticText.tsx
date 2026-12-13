@@ -1,9 +1,10 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { useTheme } from "../theme";
+import { SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
 import { containsSinhala } from "../utils/unicodeToFm";
-import { FullBleedBackdrop, RedMarkerOval } from "./FramedMedia";
+import { FullBleedBackdrop } from "./FramedMedia";
+import { HandDrawnCircle } from "./HandDrawnCircle";
 
 export interface KineticTextProps {
   text?: string;
@@ -31,7 +32,6 @@ export const KineticText: React.FC<KineticTextProps> = ({
   const isSi = containsSinhala(text);
   const fg = theme.colors.isDark && imageUrl ? "#FFFFFF" : theme.colors.ink;
 
-  // Spread word pops smoothly across 0%..65% of the scene duration for synced reading cadence!
   const spreadFrames = Math.max(10, Math.round(durationInFrames * 0.62));
   const stepF = words.length > 1 ? spreadFrames / words.length : 2;
 
@@ -44,21 +44,20 @@ export const KineticText: React.FC<KineticTextProps> = ({
           position: "absolute",
           top: "50%",
           left: "50%",
-          width: 720,
-          height: 720,
-          marginLeft: -360,
-          marginTop: -360,
+          width: 680,
+          height: 680,
+          marginLeft: -340,
+          marginTop: -340,
           borderRadius: "50%",
           background: hexWithAlpha(theme.colors.accent1, 0.14),
           border: `3px solid ${hexWithAlpha(theme.colors.accent1, 0.35)}`,
-          transform: `scale(${(0.85 + 0.2 * Math.sin(frame * 0.05)).toFixed(3)})`,
+          transform: `scale(${(0.85 + 0.16 * Math.sin(frame * 0.05)).toFixed(3)})`,
           pointerEvents: "none",
         }}
       />
 
-      <AbsoluteFill
+      <SafeFrame
         style={{
-          padding: theme.margin,
           justifyContent: "center",
           alignItems: align === "center" ? "center" : "flex-start",
         }}
@@ -69,10 +68,11 @@ export const KineticText: React.FC<KineticTextProps> = ({
             flexWrap: "wrap",
             justifyContent: align === "center" ? "center" : "flex-start",
             alignItems: "baseline",
-            columnGap: isSi ? 20 : 24,
-            rowGap: 20,
-            maxWidth: 1620,
-            lineHeight: isSi ? 1.35 : 1.15,
+            columnGap: isSi ? 18 : 22,
+            rowGap: 18,
+            maxWidth: TYPE_SCALE.heroTitle.maxWidth,
+            textWrap: "balance",
+            lineHeight: isSi ? 1.35 : 1.18,
           }}
         >
           {words.map((w, i) => {
@@ -84,7 +84,12 @@ export const KineticText: React.FC<KineticTextProps> = ({
               clean.length >= 2 && (emphasisSet.has(clean) || emphasisWords.some((e) => e.toLowerCase() === clean));
             const sweep = interpolate(fLocal, [0, 8], [0, 100], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
-            const fontSize = style === "editorial" ? (isSi ? 64 : 74) : isEmph ? (isSi ? 76 : 90) : isSi ? 64 : 74;
+            const fontSize =
+              style === "editorial"
+                ? TYPE_SCALE.sectionTitle.fontSize
+                : isEmph
+                  ? 62
+                  : TYPE_SCALE.sectionTitle.fontSize;
             const visibleOpacity =
               style === "typewriter"
                 ? frame >= delay
@@ -102,12 +107,12 @@ export const KineticText: React.FC<KineticTextProps> = ({
                   fontSize,
                   fontWeight: isEmph ? 900 : 700,
                   color: isEmph ? theme.colors.highlightInk : fg,
-                  padding: isEmph ? "4px 20px" : "0 2px",
+                  padding: isEmph ? "4px 18px" : "0 2px",
                   borderRadius: theme.radius,
                   transform:
                     style === "typewriter"
                       ? "none"
-                      : `translateY(${interpolate(sp, [0, 1], [34, 0])}px) scale(${interpolate(sp, [0, 1], [0.76, 1])})`,
+                      : `translateY(${interpolate(sp, [0, 1], [30, 0])}px) scale(${interpolate(sp, [0, 1], [0.78, 1])})`,
                   opacity: visibleOpacity,
                   overflow: "hidden",
                 }}
@@ -132,14 +137,21 @@ export const KineticText: React.FC<KineticTextProps> = ({
 
         {redCircle && (
           <div style={{ marginTop: 48 }}>
-            <RedMarkerOval delayFrac={0.5}>
-              <span style={{ fontFamily: theme.fonts.mono, fontSize: 64, fontWeight: 900, color: fg }}>
+            <HandDrawnCircle delayFrac={0.5}>
+              <span
+                style={{
+                  fontFamily: theme.fonts.mono,
+                  fontSize: TYPE_SCALE.sectionTitle.fontSize,
+                  fontWeight: 800,
+                  color: fg,
+                }}
+              >
                 {redCircle}
               </span>
-            </RedMarkerOval>
+            </HandDrawnCircle>
           </div>
         )}
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

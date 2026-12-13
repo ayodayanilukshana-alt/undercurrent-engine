@@ -21,6 +21,15 @@ import {
   isDarkColor,
 } from "./utils/colorGuard";
 
+export const TYPE_SCALE = {
+  eyebrow: { fontSize: 21, fontWeight: 600, letterSpacing: "0.14em", textTransform: "uppercase" as const, lineHeight: 1.2 },
+  heroTitle: { fontSize: 76, fontWeight: 800, lineHeight: 1.08, maxWidth: 1350 },
+  sectionTitle: { fontSize: 52, fontWeight: 800, lineHeight: 1.15, maxWidth: 1350 },
+  body: { fontSize: 34, fontWeight: 500, lineHeight: 1.35, maxWidth: 1200 },
+  caption: { fontSize: 23, fontWeight: 600, lineHeight: 1.35 },
+  giantStat: { fontSize: 124, fontWeight: 900, lineHeight: 0.96, fontVariantNumeric: "tabular-nums" as const },
+} as const;
+
 export interface ResolvedTheme {
   dna: StyleDNA;
   world: VisualWorldKind;
@@ -346,20 +355,73 @@ export const BackgroundLayer: React.FC<{ watermarkText?: string }> = ({ watermar
 };
 
 /**
- * Continuous 3D Perspective Camera with Mid-Scene Punch-In Zoom & Damped Impact Shake.
+ * Strict 1920x1080 Safe Frame Container keeping all foreground typography & UI well inside edges.
  */
-export const CameraRig: React.FC<{ sceneIndex?: number; impact?: boolean; children: React.ReactNode }> = ({
-  sceneIndex = 0,
-  impact = false,
-  children,
-}) => {
+export const SafeFrame: React.FC<{
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+}> = ({ children, style }) => (
+  <div
+    style={{
+      position: "absolute",
+      inset: 0,
+      padding: "96px 128px",
+      boxSizing: "border-box",
+      width: "100%",
+      height: "100%",
+      maxWidth: 1920,
+      maxHeight: 1080,
+      overflow: "hidden",
+      display: "flex",
+      flexDirection: "column",
+      zIndex: 4,
+      ...style,
+    }}
+  >
+    {children}
+  </div>
+);
+
+/**
+ * Separated Camera Motion:
+ * - "foreground": strictly capped scale <= 1.016 so typography NEVER clips viewport edges
+ * - "media": full cinema zoom/pan/3D-tilt for background plates & artwork
+ */
+export const CameraRig: React.FC<{
+  sceneIndex?: number;
+  impact?: boolean;
+  variant?: "foreground" | "media";
+  children: React.ReactNode;
+}> = ({ sceneIndex = 0, impact = false, variant = "foreground", children }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const dur = Math.max(2, durationInFrames);
   const p = interpolate(frame, [0, dur - 1], [0, 1], { extrapolateRight: "clamp" });
 
-  // Continuous drift + mid-scene dynamic punch-in zoom (+7.5% at 45-55% of scene!)
+  const dir = sceneIndex % 2 === 0 ? 1 : -1;
+
+  if (variant === "foreground") {
+    // Strictly capped <= 1.016 scale & tiny vertical float only — zero left/right viewport clipping
+    const fgScale = interpolate(p, [0, 1], [1.0, 1.015]);
+    const fgTy = Math.sin(frame * 0.08 + sceneIndex) * 2.5;
+    const shakeY = impact && frame < 7 ? Math.cos(frame * 4.0) * (7 - frame) * 0.35 : 0;
+    return (
+      <AbsoluteFill
+        style={{
+          maxWidth: 1920,
+          maxHeight: 1080,
+          overflow: "hidden",
+          transform: `scale(${fgScale.toFixed(4)}) translate3d(0px, ${(fgTy + shakeY).toFixed(2)}px, 0)`,
+          transformOrigin: "center center",
+        }}
+      >
+        {children}
+      </AbsoluteFill>
+    );
+  }
+
+  // Deep 3D cinema camera motion for background/media layers
   const baseScale = interpolate(p, [0, 1], [1.0, 1.045]);
   const punchIn = interpolate(p, [0.35, 0.50, 0.85, 1.0], [0, 0.065, 0.08, 0.085], {
     extrapolateLeft: "clamp",
@@ -368,18 +430,16 @@ export const CameraRig: React.FC<{ sceneIndex?: number; impact?: boolean; childr
   });
   const scale = baseScale + punchIn;
 
-  const dir = sceneIndex % 2 === 0 ? 1 : -1;
   let rotY = Math.sin(p * Math.PI) * 1.8 * dir;
-  let rotX = Math.cos(p * Math.PI * 0.85) * 1.1;
+  const rotX = Math.cos(p * Math.PI * 0.85) * 1.1;
   let tx = Math.sin(p * Math.PI) * -14 * dir;
-  let ty = Math.sin(frame * 0.09 + sceneIndex) * 4.5;
+  const ty = Math.sin(frame * 0.09 + sceneIndex) * 4.5;
 
   if (theme.camera === "pan-drift" || theme.world === "dark_tactical_ui") {
     tx = interpolate(p, [0, 1], [18 * dir, -18 * dir]);
     rotY = interpolate(p, [0, 1], [-2.1 * dir, 1.7 * dir]);
   }
 
-  // Micro camera-shake impulse on impact beats (4-6px damped spring)
   const shakeX = impact && frame < 9 ? Math.sin(frame * 3.6) * (9 - frame) * 0.65 : 0;
   const shakeY = impact && frame < 9 ? Math.cos(frame * 4.1) * (9 - frame) * 0.45 : 0;
 

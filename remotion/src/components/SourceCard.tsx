@@ -1,9 +1,10 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { SvgAsset } from "../assets/svgKit";
-import { CardFrame, useTheme } from "../theme";
+import { CardFrame, SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
-import { type CutoutStyle, FramedMedia, FullBleedBackdrop, RedMarkerOval, TornTapeBadge } from "./FramedMedia";
+import { type CutoutStyle, FramedMedia, FullBleedBackdrop, TornTapeBadge } from "./FramedMedia";
+import { HandDrawnCircle } from "./HandDrawnCircle";
 import { SmartText } from "./SmartText";
 
 export interface SourceCardProps {
@@ -31,11 +32,6 @@ export const SourceCard: React.FC<SourceCardProps> = ({
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  // Staggered beats across scene:
-  // 0%: full-bleed darkened archival backdrop + desk/gallery vignette
-  // 10%: framed primary document card slams in with live red scanner sweep
-  // 28%: "PRIMARY RECORD" badge + text headline reveal
-  // 52%: clean editorial citation & date stamp pop
   const mediaSp = spring({
     frame: Math.max(0, frame - Math.round(durationInFrames * 0.08)),
     fps,
@@ -62,88 +58,66 @@ export const SourceCard: React.FC<SourceCardProps> = ({
 
   return (
     <AbsoluteFill>
-      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.74} />
+      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.76} />
 
-      {/* Z-depth architectural background grid/index */}
-      {date && (
-        <div
-          style={{
-            position: "absolute",
-            right: theme.margin,
-            top: 48,
-            fontFamily: theme.fonts.mono,
-            fontSize: 220,
-            fontWeight: 900,
-            color: hexWithAlpha(fgColor, 0.09),
-            pointerEvents: "none",
-            transform: `translateX(${interpolate(frame, [0, durationInFrames], [30, -30])}px)`,
-          }}
-        >
-          {date}
-        </div>
-      )}
-
-      <AbsoluteFill
-        style={{
-          padding: theme.margin,
-          justifyContent: "center",
-          zIndex: 2,
-        }}
-      >
+      <SafeFrame style={{ justifyContent: "center" }}>
         <div
           style={{
             display: "grid",
             gridTemplateColumns: "0.82fr 1.18fr",
             gap: 56,
             alignItems: "center",
+            width: "100%",
           }}
         >
           {/* Left: Prominent tilted archival plate with sweeping red scanner */}
           <div
             style={{
-              transform: `rotate(${theme.world === "vintage_collage" ? "-1.8deg" : "-1.0deg"}) translateY(${interpolate(mediaSp, [0, 1], [44, 0])}px) scale(${interpolate(mediaSp, [0, 1], [0.92, 1])})`,
+              transform: `rotate(${theme.world === "vintage_collage" ? "-1.5deg" : "-0.8deg"}) translateY(${interpolate(mediaSp, [0, 1], [34, 0])}px)`,
               opacity: interpolate(mediaSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
             }}
           >
             {imageUrl ? (
-              <FramedMedia imageUrl={imageUrl} height={540} cutoutStyle={cutoutStyle} scanner={scanner} />
+              <FramedMedia imageUrl={imageUrl} height={500} cutoutStyle={cutoutStyle} scanner={scanner} />
             ) : (
-              <CardFrame style={{ padding: 56, display: "flex", justifyContent: "center", alignItems: "center", height: 480 }}>
-                <SvgAsset asset="archive-doc" theme={theme} size={260} draw={draw} />
+              <CardFrame style={{ padding: 56, display: "flex", justifyContent: "center", alignItems: "center", height: 460 }}>
+                <SvgAsset asset="archive-doc" theme={theme} size={240} draw={draw} />
               </CardFrame>
             )}
           </div>
 
-          {/* Right: Full editorial headline + staggered verified citation (never raw internal IDs!) */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+          {/* Right: Editorial hierarchy inside SafeFrame */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 26, minWidth: 0 }}>
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 20,
+                gap: 24,
                 flexWrap: "wrap",
                 opacity: interpolate(textSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
               }}
             >
               <TornTapeBadge text="PRIMARY RECORD" />
               {date && (
-                <RedMarkerOval delayFrac={0.44}>
-                  <span style={{ fontFamily: theme.fonts.mono, fontSize: 42, fontWeight: 800, color: fgColor }}>
+                <HandDrawnCircle delayFrac={0.44}>
+                  <span style={{ fontFamily: theme.fonts.mono, fontSize: 32, fontWeight: 800, color: fgColor }}>
                     {date}
                   </span>
-                </RedMarkerOval>
+                </HandDrawnCircle>
               )}
             </div>
 
             <div
               style={{
                 fontFamily: theme.fonts.display,
-                fontSize: 56,
-                fontWeight: 800,
-                lineHeight: 1.22,
+                fontSize: TYPE_SCALE.sectionTitle.fontSize,
+                fontWeight: TYPE_SCALE.sectionTitle.fontWeight,
+                lineHeight: TYPE_SCALE.sectionTitle.lineHeight,
+                maxWidth: TYPE_SCALE.sectionTitle.maxWidth,
+                textWrap: "balance",
                 color: fgColor,
                 opacity: interpolate(textSp, [0, 0.4], [0, 1], { extrapolateRight: "clamp" }),
-                transform: `translateY(${interpolate(textSp, [0, 1], [28, 0])}px)`,
+                transform: `translateY(${interpolate(textSp, [0, 1], [22, 0])}px)`,
               }}
             >
               <SmartText text={text} isDisplay />
@@ -152,14 +126,15 @@ export const SourceCard: React.FC<SourceCardProps> = ({
             {displayCitation && (
               <div
                 style={{
-                  paddingTop: 22,
+                  paddingTop: 18,
                   borderTop: `2px solid ${hexWithAlpha(fgColor, 0.25)}`,
                   fontFamily: theme.fonts.mono,
-                  fontSize: 42,
-                  fontWeight: 700,
+                  fontSize: TYPE_SCALE.caption.fontSize,
+                  fontWeight: TYPE_SCALE.caption.fontWeight,
+                  lineHeight: TYPE_SCALE.caption.lineHeight,
                   color: mutedColor,
                   opacity: interpolate(citeSp, [0, 0.4], [0, 1], { extrapolateRight: "clamp" }),
-                  transform: `translateY(${interpolate(citeSp, [0, 1], [20, 0])}px)`,
+                  transform: `translateY(${interpolate(citeSp, [0, 1], [16, 0])}px)`,
                 }}
               >
                 <SmartText text={displayCitation} />
@@ -167,7 +142,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({
             )}
           </div>
         </div>
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

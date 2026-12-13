@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CardFrame, useTheme } from "../theme";
+import { CardFrame, SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
 import { FramedMedia, FullBleedBackdrop, TornTapeBadge } from "./FramedMedia";
 import { SmartText } from "./SmartText";
@@ -51,7 +51,7 @@ export const BarRace: React.FC<BarRaceProps> = ({
     <AbsoluteFill>
       <FullBleedBackdrop imageUrl={imageUrl} darkness={0.72} />
 
-      <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center", gap: 32, zIndex: 2 }}>
+      <SafeFrame style={{ justifyContent: "center", gap: 30 }}>
         <div
           style={{
             display: "flex",
@@ -59,27 +59,36 @@ export const BarRace: React.FC<BarRaceProps> = ({
             alignItems: "flex-end",
             gap: 36,
             opacity: interpolate(titleSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
-            transform: `translateY(${interpolate(titleSp, [0, 1], [24, 0])}px)`,
+            transform: `translateY(${interpolate(titleSp, [0, 1], [18, 0])}px)`,
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 14, flex: 1 }}>
-            {unit && <TornTapeBadge text={unit.toUpperCase()} />}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14, flex: 1, minWidth: 0 }}>
+            {unit && <TornTapeBadge text={`UNIT: ${unit}`} />}
             {title && (
-              <div style={{ fontFamily: theme.fonts.display, fontSize: 60, fontWeight: 900, color: fgColor }}>
+              <div
+                style={{
+                  fontFamily: theme.fonts.display,
+                  fontSize: TYPE_SCALE.sectionTitle.fontSize,
+                  fontWeight: TYPE_SCALE.sectionTitle.fontWeight,
+                  lineHeight: TYPE_SCALE.sectionTitle.lineHeight,
+                  maxWidth: TYPE_SCALE.sectionTitle.maxWidth,
+                  textWrap: "balance",
+                  color: fgColor,
+                }}
+              >
                 <SmartText text={title} isDisplay />
               </div>
             )}
           </div>
           {imageUrl && (
-            <div style={{ width: 320, flexShrink: 0, transform: "rotate(1.6deg)" }}>
-              <FramedMedia imageUrl={imageUrl} height={180} />
+            <div style={{ width: 280, flexShrink: 0, transform: "rotate(1.4deg)" }}>
+              <FramedMedia imageUrl={imageUrl} height={160} />
             </div>
           )}
         </div>
 
-        <CardFrame style={{ padding: "44px 52px", display: "flex", flexDirection: "column", gap: 30 }}>
+        <CardFrame style={{ padding: "40px 48px", display: "flex", flexDirection: "column", gap: 28, width: "100%", boxSizing: "border-box" }}>
           {items.map((item, i) => {
-            // Stagger bar races across 14%..68% of the scene so rows race into view sequentially
             const startF = Math.round(durationInFrames * (0.12 + i * 0.08));
             const endF = Math.max(startF + 16, Math.round(durationInFrames * (0.44 + i * 0.08)));
             const p = interpolate(frame, [startF, endF], [0, 1], {
@@ -105,14 +114,15 @@ export const BarRace: React.FC<BarRaceProps> = ({
                   alignItems: "center",
                   gap: 28,
                   opacity: interpolate(rowSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
-                  transform: `translateX(${interpolate(rowSp, [0, 1], [-24, 0])}px)`,
+                  transform: `translateX(${interpolate(rowSp, [0, 1], [-18, 0])}px)`,
                 }}
               >
                 <div
                   style={{
-                    width: 340,
-                    fontSize: 42,
+                    width: 310,
+                    fontSize: TYPE_SCALE.body.fontSize,
                     fontWeight: 700,
+                    lineHeight: 1.2,
                     color: theme.colors.cardInk,
                     flexShrink: 0,
                   }}
@@ -123,7 +133,7 @@ export const BarRace: React.FC<BarRaceProps> = ({
                 <div
                   style={{
                     flex: 1,
-                    height: 58,
+                    height: 52,
                     backgroundColor: hexWithAlpha(theme.colors.cardInk, 0.12),
                     borderRadius: theme.radius,
                     overflow: "hidden",
@@ -136,17 +146,17 @@ export const BarRace: React.FC<BarRaceProps> = ({
                       height: "100%",
                       backgroundColor: barColor,
                       borderRadius: theme.radius,
-                      boxShadow: isHl ? `0 0 26px ${hexWithAlpha(barColor, 0.55)}` : "none",
+                      boxShadow: isHl ? `0 0 24px ${hexWithAlpha(barColor, 0.55)}` : "none",
                     }}
                   />
                 </div>
 
                 <div
                   style={{
-                    width: 260,
+                    width: 220,
                     textAlign: "right",
                     fontFamily: theme.fonts.mono,
-                    fontSize: 42,
+                    fontSize: TYPE_SCALE.body.fontSize,
                     fontWeight: 800,
                     color: isHl ? (theme.world === "vintage_collage" ? theme.colors.danger : theme.colors.accent1) : theme.colors.cardInk,
                     fontVariantNumeric: "tabular-nums",
@@ -165,8 +175,8 @@ export const BarRace: React.FC<BarRaceProps> = ({
           <div
             style={{
               fontFamily: theme.fonts.mono,
-              fontSize: 40,
-              fontWeight: 700,
+              fontSize: TYPE_SCALE.caption.fontSize,
+              fontWeight: TYPE_SCALE.caption.fontWeight,
               color: mutedFg,
               opacity: interpolate(citeSp, [0, 0.4], [0, 1], { extrapolateRight: "clamp" }),
             }}
@@ -174,7 +184,7 @@ export const BarRace: React.FC<BarRaceProps> = ({
             {citation}
           </div>
         )}
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

@@ -1,8 +1,9 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { useTheme } from "../theme";
+import { SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
-import { type CutoutStyle, FramedMedia, FullBleedBackdrop, RedMarkerOval, TornTapeBadge } from "./FramedMedia";
+import { type CutoutStyle, FramedMedia, FullBleedBackdrop, TornTapeBadge } from "./FramedMedia";
+import { HandDrawnCircle } from "./HandDrawnCircle";
 import { SmartText } from "./SmartText";
 
 export interface StatCounterProps {
@@ -40,11 +41,6 @@ export const StatCounter: React.FC<StatCounterProps> = ({
 
   const target = to !== undefined ? to : value !== undefined ? value : 0;
 
-  // Staggered beats across the scene:
-  // 0%: full-bleed backdrop + Z-depth ghost numeral
-  // 10%: label badge drops in
-  // 12%..56%: monumental counter sweeps up to target (syncs with mid-scene camera impact)
-  // 48%: RedMarkerOval draws + comparison & citation pop in
   const countEnd = Math.max(18, Math.round(durationInFrames * 0.54));
   const p = interpolate(frame, [Math.round(durationInFrames * 0.08), countEnd], [0, 1], {
     extrapolateLeft: "clamp",
@@ -75,153 +71,143 @@ export const StatCounter: React.FC<StatCounterProps> = ({
     minimumFractionDigits: inferredDecimals,
     maximumFractionDigits: inferredDecimals,
   });
-  const targetFormatted = target.toLocaleString("en-US", {
-    minimumFractionDigits: inferredDecimals,
-    maximumFractionDigits: inferredDecimals,
-  });
 
   const fgColor = theme.colors.isDark && imageUrl ? "#FFFFFF" : theme.colors.ink;
-  const mutedFg = theme.colors.isDark && imageUrl ? "#CBD5E1" : hexWithAlpha(theme.colors.ink, 0.8);
+  const mutedFg = theme.colors.isDark && imageUrl ? "#CBD5E1" : hexWithAlpha(theme.colors.ink, 0.78);
   const accentNumberColor =
     theme.colors.isDark || theme.world !== "vintage_collage" ? theme.colors.accent1 : theme.colors.danger;
 
   const numberNode = (
-    <div
+    <span
       style={{
         fontFamily: theme.fonts.mono,
-        fontSize: 184,
-        fontWeight: 900,
-        lineHeight: 0.94,
+        fontSize: TYPE_SCALE.giantStat.fontSize,
+        fontWeight: TYPE_SCALE.giantStat.fontWeight,
+        lineHeight: TYPE_SCALE.giantStat.lineHeight,
+        fontVariantNumeric: TYPE_SCALE.giantStat.fontVariantNumeric,
         color: accentNumberColor,
-        fontVariantNumeric: "tabular-nums",
         textShadow: theme.colors.isDark
-          ? `0 18px 48px ${hexWithAlpha(accentNumberColor, 0.34)}`
-          : "0 12px 32px rgba(22,26,34,0.14)",
+          ? `0 16px 40px ${hexWithAlpha(accentNumberColor, 0.3)}`
+          : "0 10px 26px rgba(22,26,34,0.14)",
       }}
     >
       {formatted}
-    </div>
+    </span>
   );
 
   return (
     <AbsoluteFill>
-      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.68} />
+      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.72} />
 
-      {/* Z-depth monumental background numeral parallax layer */}
-      <div
-        style={{
-          position: "absolute",
-          right: theme.margin - 20,
-          bottom: 40,
-          fontFamily: theme.fonts.mono,
-          fontSize: 340,
-          fontWeight: 900,
-          lineHeight: 0.85,
-          color: hexWithAlpha(fgColor, 0.08),
-          pointerEvents: "none",
-          transform: `translateX(${interpolate(frame, [0, durationInFrames], [45, -45])}px)`,
-        }}
-      >
-        {targetFormatted}
-      </div>
-
-      {/* Optional corner floating archival cutout synced late in the scene */}
-      {imageUrl && (
+      <SafeFrame style={{ justifyContent: "center" }}>
         <div
           style={{
-            position: "absolute",
-            right: theme.margin,
-            top: theme.margin,
-            width: 390,
-            transform: `rotate(2.4deg) translateY(${interpolate(compSp, [0, 1], [32, 0])}px) scale(${interpolate(compSp, [0, 1], [0.92, 1])})`,
-            opacity: interpolate(compSp, [0, 0.4], [0, 0.95], { extrapolateRight: "clamp" }),
-            zIndex: 2,
+            display: "grid",
+            gridTemplateColumns: imageUrl ? "1.28fr 0.72fr" : "1fr",
+            gap: 56,
+            alignItems: "center",
+            width: "100%",
           }}
         >
-          <FramedMedia imageUrl={imageUrl} height={240} cutoutStyle={cutoutStyle} scanner />
-        </div>
-      )}
+          {/* Left / Main Stat Column — zero absolute overlapping spans */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 28, minWidth: 0 }}>
+            {label && (
+              <div
+                style={{
+                  opacity: interpolate(labelSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
+                  transform: `translateY(${interpolate(labelSp, [0, 1], [18, 0])}px)`,
+                }}
+              >
+                <TornTapeBadge text={label} />
+              </div>
+            )}
 
-      <AbsoluteFill
-        style={{
-          padding: theme.margin,
-          justifyContent: "center",
-          alignItems: "flex-start",
-          gap: 28,
-          zIndex: 3,
-        }}
-      >
-        {label && (
-          <div
-            style={{
-              opacity: interpolate(labelSp, [0, 0.35], [0, 1], { extrapolateRight: "clamp" }),
-              transform: `translateY(${interpolate(labelSp, [0, 1], [22, 0])}px)`,
-            }}
-          >
-            <TornTapeBadge text={label.toUpperCase()} />
-          </div>
-        )}
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            gap: 28,
-            flexWrap: "wrap",
-            maxWidth: imageUrl ? 1320 : 1680,
-            opacity: interpolate(numSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
-            transform: `scale(${interpolate(numSp, [0, 1], [0.9, 1])})`,
-          }}
-        >
-          {redCircle ? <RedMarkerOval delayFrac={0.44}>{numberNode}</RedMarkerOval> : numberNode}
-          {unit && (
+            {/* Strict non-overlapping flex baseline row for giant numeral + unit */}
             <div
               style={{
-                fontFamily: theme.fonts.display,
-                fontSize: 64,
-                fontWeight: 800,
-                color: fgColor,
+                display: "flex",
+                alignItems: "baseline",
+                gap: "24px",
+                flexWrap: "wrap",
+                width: "100%",
+                opacity: interpolate(numSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
+                transform: `translateY(${interpolate(numSp, [0, 1], [20, 0])}px)`,
               }}
             >
-              <SmartText text={unit} isDisplay />
+              {redCircle ? <HandDrawnCircle delayFrac={0.44}>{numberNode}</HandDrawnCircle> : numberNode}
+              {unit && (
+                <span
+                  style={{
+                    fontFamily: theme.fonts.display,
+                    fontSize: 48,
+                    fontWeight: 800,
+                    lineHeight: 1.15,
+                    color: fgColor,
+                  }}
+                >
+                  <SmartText text={unit} isDisplay />
+                </span>
+              )}
+            </div>
+
+            {(comparison || citation) && (
+              <div
+                style={{
+                  marginTop: 8,
+                  paddingTop: 22,
+                  borderTop: `2px solid ${hexWithAlpha(fgColor, 0.24)}`,
+                  maxWidth: TYPE_SCALE.body.maxWidth,
+                  width: "100%",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 12,
+                  opacity: interpolate(compSp, [0, 0.4], [0, 1], { extrapolateRight: "clamp" }),
+                  transform: `translateY(${interpolate(compSp, [0, 1], [18, 0])}px)`,
+                }}
+              >
+                {comparison && (
+                  <div
+                    style={{
+                      fontSize: TYPE_SCALE.body.fontSize,
+                      fontWeight: TYPE_SCALE.body.fontWeight,
+                      lineHeight: TYPE_SCALE.body.lineHeight,
+                      color: fgColor,
+                      textWrap: "balance",
+                    }}
+                  >
+                    <SmartText text={comparison} />
+                  </div>
+                )}
+                {citation && (
+                  <div
+                    style={{
+                      fontFamily: theme.fonts.mono,
+                      fontSize: TYPE_SCALE.caption.fontSize,
+                      fontWeight: TYPE_SCALE.caption.fontWeight,
+                      lineHeight: TYPE_SCALE.caption.lineHeight,
+                      color: mutedFg,
+                    }}
+                  >
+                    {citation}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Dedicated non-overlapping framed media column */}
+          {imageUrl && (
+            <div
+              style={{
+                transform: `rotate(1.8deg) translateY(${interpolate(compSp, [0, 1], [24, 0])}px)`,
+                opacity: interpolate(compSp, [0, 0.4], [0, 1], { extrapolateRight: "clamp" }),
+              }}
+            >
+              <FramedMedia imageUrl={imageUrl} height={420} cutoutStyle={cutoutStyle} scanner />
             </div>
           )}
         </div>
-
-        {(comparison || citation) && (
-          <div
-            style={{
-              marginTop: 10,
-              paddingTop: 22,
-              borderTop: `2px solid ${hexWithAlpha(fgColor, 0.24)}`,
-              maxWidth: 1280,
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-              opacity: interpolate(compSp, [0, 0.4], [0, 1], { extrapolateRight: "clamp" }),
-              transform: `translateY(${interpolate(compSp, [0, 1], [24, 0])}px)`,
-            }}
-          >
-            {comparison && (
-              <div style={{ fontSize: 44, fontWeight: 700, color: fgColor, lineHeight: 1.25 }}>
-                <SmartText text={comparison} />
-              </div>
-            )}
-            {citation && (
-              <div
-                style={{
-                  fontFamily: theme.fonts.mono,
-                  fontSize: 40,
-                  fontWeight: 700,
-                  color: mutedFg,
-                }}
-              >
-                {citation}
-              </div>
-            )}
-          </div>
-        )}
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { useTheme } from "../theme";
+import { SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
 import { FullBleedBackdrop, TornTapeBadge } from "./FramedMedia";
 import { SmartText } from "./SmartText";
@@ -31,25 +31,27 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({
     easing: theme.ease,
   });
 
-  const fg = imageUrl ? "#FFFFFF" : theme.colors.ink;
-  const subFg = imageUrl ? "#E2E8F0" : theme.colors.muted;
+  // High-contrast ink selection: NEVER white text on light vintage parchment/map background
+  const isLightBackdrop = !theme.colors.isDark;
+  const fg = isLightBackdrop ? "#142030" : "#FFFFFF";
+  const subFg = isLightBackdrop ? "#273649" : "#E2E8F0";
 
   return (
     <AbsoluteFill>
-      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.68} />
+      <FullBleedBackdrop imageUrl={imageUrl} darkness={isLightBackdrop ? 0.52 : 0.72} />
 
       {/* Rotating geometric focus rings */}
       <svg
         viewBox="0 0 900 900"
         style={{
           position: "absolute",
-          width: 920,
-          height: 920,
+          width: 860,
+          height: 860,
           top: "50%",
           left: "50%",
-          marginLeft: -460,
-          marginTop: -460,
-          opacity: 0.24,
+          marginLeft: -430,
+          marginTop: -430,
+          opacity: 0.2,
           transform: `rotate(${frame * 1.1}deg)`,
           pointerEvents: "none",
         }}
@@ -62,12 +64,12 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({
       <div
         style={{
           position: "absolute",
-          right: theme.margin,
-          top: 30,
+          right: 128,
+          top: 40,
           fontFamily: theme.fonts.mono,
-          fontSize: 360,
+          fontSize: 320,
           fontWeight: 900,
-          color: hexWithAlpha(theme.colors.accent1, 0.16),
+          color: hexWithAlpha(isLightBackdrop ? "#142030" : theme.colors.accent1, 0.14),
           lineHeight: 1,
           pointerEvents: "none",
         }}
@@ -75,58 +77,71 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({
         {String(number).padStart(2, "0")}
       </div>
 
-      <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center", alignItems: "flex-start" }}>
+      <SafeFrame style={{ justifyContent: "center", alignItems: "flex-start" }}>
         <div
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 24,
+            backgroundColor: isLightBackdrop ? "rgba(245,239,224,0.82)" : "rgba(10,12,18,0.68)",
+            backdropFilter: "blur(10px)",
+            padding: "42px 48px",
+            borderRadius: theme.radius + 4,
+            border: `2px solid ${hexWithAlpha(isLightBackdrop ? "#142030" : theme.colors.accent1, 0.22)}`,
+            maxWidth: 1420,
             width: "100%",
-            marginBottom: 32,
-            transform: `scale(${interpolate(badgeSp, [0, 1], [0.8, 1])})`,
-            opacity: interpolate(badgeSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
           }}
         >
-          <TornTapeBadge text={`CHAPTER ${String(number).padStart(2, "0")}`} />
-          <div style={{ flex: 1, height: Math.max(5, theme.stroke), backgroundColor: hexWithAlpha(fg, 0.18), overflow: "hidden" }}>
-            <div style={{ width: `${lineW}%`, height: "100%", backgroundColor: theme.colors.accent1 }} />
-          </div>
-        </div>
-
-        <div
-          style={{
-            fontSize: 96,
-            fontWeight: 900,
-            lineHeight: 1.08,
-            color: fg,
-            maxWidth: 1520,
-            textShadow: imageUrl ? "0 12px 36px rgba(0,0,0,0.9)" : "none",
-            transform: `translateY(${interpolate(headSp, [0, 1], [44, 0])}px)`,
-            opacity: interpolate(headSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
-          }}
-        >
-          <SmartText text={text} isDisplay />
-        </div>
-
-        {subtitle && (
           <div
             style={{
-              marginTop: 28,
-              fontSize: 46,
-              fontWeight: 600,
-              lineHeight: 1.35,
-              color: subFg,
-              maxWidth: 1400,
-              borderLeft: `8px solid ${theme.colors.accent1}`,
-              paddingLeft: 26,
-              transform: `translateY(${interpolate(subSp, [0, 1], [28, 0])}px)`,
-              opacity: interpolate(subSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
+              display: "flex",
+              alignItems: "center",
+              gap: 24,
+              width: "100%",
+              marginBottom: 28,
+              transform: `scale(${interpolate(badgeSp, [0, 1], [0.85, 1])})`,
+              opacity: interpolate(badgeSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
             }}
           >
-            <SmartText text={subtitle} />
+            <TornTapeBadge text={`CHAPTER ${String(number).padStart(2, "0")}`} />
+            <div style={{ flex: 1, height: Math.max(4, theme.stroke), backgroundColor: hexWithAlpha(fg, 0.18), overflow: "hidden" }}>
+              <div style={{ width: `${lineW}%`, height: "100%", backgroundColor: theme.colors.accent1 }} />
+            </div>
           </div>
-        )}
-      </AbsoluteFill>
+
+          <div
+            style={{
+              fontSize: TYPE_SCALE.heroTitle.fontSize,
+              fontWeight: TYPE_SCALE.heroTitle.fontWeight,
+              lineHeight: TYPE_SCALE.heroTitle.lineHeight,
+              maxWidth: TYPE_SCALE.heroTitle.maxWidth,
+              textWrap: "balance",
+              color: fg,
+              transform: `translateY(${interpolate(headSp, [0, 1], [34, 0])}px)`,
+              opacity: interpolate(headSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
+            }}
+          >
+            <SmartText text={text} isDisplay />
+          </div>
+
+          {subtitle && (
+            <div
+              style={{
+                marginTop: 24,
+                fontSize: TYPE_SCALE.body.fontSize,
+                fontWeight: TYPE_SCALE.body.fontWeight,
+                lineHeight: TYPE_SCALE.body.lineHeight,
+                maxWidth: TYPE_SCALE.body.maxWidth,
+                textWrap: "balance",
+                color: subFg,
+                borderLeft: `6px solid ${theme.colors.accent1}`,
+                paddingLeft: 24,
+                transform: `translateY(${interpolate(subSp, [0, 1], [22, 0])}px)`,
+                opacity: interpolate(subSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
+              }}
+            >
+              <SmartText text={subtitle} />
+            </div>
+          )}
+        </div>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

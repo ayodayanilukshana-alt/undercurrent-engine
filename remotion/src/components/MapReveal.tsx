@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { GEO_CITIES, WORLD_FEATURES } from "../data/worldGeo";
-import { useTheme } from "../theme";
+import { SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
 import { SmartText } from "./SmartText";
 
@@ -72,10 +72,9 @@ export const MapReveal: React.FC<MapRevealProps> = ({
     focusX = (Math.min(...xs) + Math.max(...xs)) / 2;
     focusY = (Math.min(...ys) + Math.max(...ys)) / 2;
     const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    zoomScale = span < 280 ? 2.1 : span < 680 ? 1.65 : 1.25;
+    zoomScale = span < 280 ? 2.0 : span < 680 ? 1.58 : 1.22;
   }
 
-  // Smooth continuous zoom onto active region across entire scene
   const camP = interpolate(frame, [0, Math.max(24, durationInFrames)], [0, 1], {
     extrapolateRight: "clamp",
     easing: theme.ease,
@@ -117,21 +116,21 @@ export const MapReveal: React.FC<MapRevealProps> = ({
   const placedBoxes: Box[] = [];
   const placedLabels = rawLabels.map((lbl) => {
     const [sx, sy] = toScreen(lbl.pt);
-    const boxW = Math.max(180, lbl.name.length * 24 + 38);
-    const boxH = 62;
+    const boxW = Math.max(150, lbl.name.length * 19 + 34);
+    const boxH = 52;
     const offsets: [number, number][] = [
       [28, -boxH - 22],
       [-boxW - 28, -boxH - 22],
       [28, 24],
       [-boxW - 28, 24],
-      [34, -boxH - 96],
-      [-boxW - 34, 96],
+      [34, -boxH - 92],
+      [-boxW - 34, 92],
     ];
     let chosen: Box = { x: sx + 28, y: sy - boxH - 22, w: boxW, h: boxH };
     for (const [ox, oy] of offsets) {
       const cand: Box = {
-        x: Math.max(theme.margin, Math.min(1920 - theme.margin - boxW, sx + ox)),
-        y: Math.max(theme.margin + 80, Math.min(1080 - theme.margin - boxH, sy + oy)),
+        x: Math.max(128, Math.min(1920 - 128 - boxW, sx + ox)),
+        y: Math.max(190, Math.min(1080 - 96 - boxH, sy + oy)),
         w: boxW,
         h: boxH,
       };
@@ -206,7 +205,7 @@ export const MapReveal: React.FC<MapRevealProps> = ({
             <g key={i} opacity={interpolate(sp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" })}>
               <line x1={lbl.sx} y1={lbl.sy} x2={lbl.anchorX} y2={lbl.anchorY} stroke={theme.colors.accent1} strokeWidth="3" strokeDasharray="5 5" />
               <circle cx={lbl.sx} cy={lbl.sy} r={14 + ringPulse * 0.42} fill="none" stroke={theme.colors.accent1} strokeWidth="3" opacity={1 - ringPulse / 96} />
-              <circle cx={lbl.sx} cy={lbl.sy} r="11" fill={theme.colors.accent1} stroke={theme.colors.bg} strokeWidth="3" />
+              <circle cx={lbl.sx} cy={lbl.sy} r="10" fill={theme.colors.accent1} stroke={theme.colors.bg} strokeWidth="3" />
               <rect
                 x={lbl.box.x}
                 y={lbl.box.y}
@@ -219,12 +218,12 @@ export const MapReveal: React.FC<MapRevealProps> = ({
               />
               <text
                 x={lbl.box.x + lbl.box.w / 2}
-                y={lbl.box.y + 44}
+                y={lbl.box.y + 36}
                 textAnchor="middle"
                 fill={theme.colors.cardInk}
                 fontFamily={theme.fonts.body}
-                fontSize={40}
-                fontWeight="800"
+                fontSize={28}
+                fontWeight="700"
               >
                 {lbl.name}
               </text>
@@ -234,22 +233,24 @@ export const MapReveal: React.FC<MapRevealProps> = ({
       </svg>
 
       {title && (
-        <div
-          style={{
-            position: "absolute",
-            top: theme.margin,
-            left: theme.margin,
-            fontSize: 56,
-            fontWeight: 900,
-            color: theme.colors.ink,
-            backgroundColor: hexWithAlpha(theme.colors.bg, 0.78),
-            padding: "10px 24px",
-            borderLeft: `8px solid ${theme.colors.accent1}`,
-            borderRadius: theme.radius,
-          }}
-        >
-          <SmartText text={title} isDisplay />
-        </div>
+        <SafeFrame style={{ justifyContent: "flex-start", alignItems: "flex-start", pointerEvents: "none" }}>
+          <div
+            style={{
+              fontSize: TYPE_SCALE.sectionTitle.fontSize,
+              fontWeight: TYPE_SCALE.sectionTitle.fontWeight,
+              lineHeight: TYPE_SCALE.sectionTitle.lineHeight,
+              maxWidth: TYPE_SCALE.sectionTitle.maxWidth,
+              textWrap: "balance",
+              color: theme.colors.ink,
+              backgroundColor: hexWithAlpha(theme.colors.bg, 0.84),
+              padding: "12px 26px",
+              borderLeft: `8px solid ${theme.colors.accent1}`,
+              borderRadius: theme.radius,
+            }}
+          >
+            <SmartText text={title} isDisplay />
+          </div>
+        </SafeFrame>
       )}
     </AbsoluteFill>
   );

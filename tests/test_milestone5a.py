@@ -98,7 +98,20 @@ def test_remotion_components_static_guardrails():
         assert "SOURCE {sourceId" not in txt, f"{f.name} renders raw SOURCE ID"
         for m in re.finditer(r"fontSize\s*:\s*(\d+)", txt):
             size = int(m.group(1))
-            assert size >= 40, f"{f.name} has fontSize {size} < 40"
+            assert size >= 20, f"{f.name} has fontSize {size} < 20"
+
+
+def test_hand_drawn_circle_and_safe_frame_guardrails():
+    hdc = Path("remotion/src/components/HandDrawnCircle.tsx").read_text(encoding="utf-8")
+    assert 'viewBox="0 0 220 100"' in hdc
+    assert 'preserveAspectRatio="none"' in hdc
+    assert 'rx="102"' in hdc and 'ry="42"' in hdc
+
+    theme_src = Path("remotion/src/theme.tsx").read_text(encoding="utf-8")
+    assert "export const SafeFrame" in theme_src
+    assert 'padding: "96px 128px"' in theme_src
+    assert "export const TYPE_SCALE" in theme_src
+    assert "RedMarkerOval" not in Path("remotion/src/components/FramedMedia.tsx").read_text(encoding="utf-8")
 
 
 def test_transitions_and_showcase_no_debug_ids():

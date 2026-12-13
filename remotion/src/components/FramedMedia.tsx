@@ -65,56 +65,16 @@ export const TornTapeBadge: React.FC<{ text: string; color?: string }> = ({ text
         backgroundColor: bg,
         color: fg,
         fontFamily: theme.fonts.mono,
-        fontSize: 40,
-        fontWeight: 800,
-        padding: "8px 24px",
+        fontSize: 21,
+        fontWeight: 600,
+        letterSpacing: "0.14em",
+        textTransform: "uppercase",
+        lineHeight: 1.2,
+        padding: "7px 18px",
         clipPath: "polygon(2% 0%, 98% 4%, 100% 96%, 0% 92%)",
       }}
     >
       {text}
-    </div>
-  );
-};
-
-export const RedMarkerOval: React.FC<{ children: React.ReactNode; delayFrac?: number }> = ({
-  children,
-  delayFrac = 0.42,
-}) => {
-  const theme = useTheme();
-  const frame = useCurrentFrame();
-  const { durationInFrames } = useVideoConfig();
-  const startF = Math.round(durationInFrames * delayFrac);
-  const endF = Math.max(startF + 12, Math.round(durationInFrames * Math.min(0.88, delayFrac + 0.28)));
-  const draw = interpolate(frame, [startF, endF], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-
-  return (
-    <div style={{ position: "relative", display: "inline-block", padding: "12px 34px" }}>
-      <div style={{ position: "relative", zIndex: 2 }}>{children}</div>
-      <svg
-        viewBox="0 0 600 180"
-        style={{
-          position: "absolute",
-          inset: -12,
-          width: "calc(100% + 24px)",
-          height: "calc(100% + 24px)",
-          zIndex: 3,
-          pointerEvents: "none",
-        }}
-      >
-        <ellipse
-          cx="300"
-          cy="90"
-          rx="278"
-          ry="72"
-          fill="none"
-          stroke={theme.colors.danger}
-          strokeWidth="10"
-          strokeLinecap="round"
-          strokeDasharray="1300"
-          strokeDashoffset={1300 * (1 - draw)}
-          transform="rotate(-2 300 90)"
-        />
-      </svg>
     </div>
   );
 };
@@ -328,9 +288,11 @@ export const FramedMedia: React.FC<{
               border: `2px solid ${theme.colors.accent1}`,
               color: "#FFFFFF",
               fontFamily: theme.fonts.mono,
-              fontSize: 40,
-              fontWeight: 800,
-              padding: "6px 20px",
+              fontSize: 21,
+              fontWeight: 600,
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+              padding: "6px 16px",
               borderRadius: theme.radius,
             }}
           >
@@ -342,11 +304,12 @@ export const FramedMedia: React.FC<{
       {caption && (
         <div
           style={{
-            marginTop: styleKind === "polaroid" ? -56 : 16,
+            marginTop: styleKind === "polaroid" ? -42 : 14,
             paddingLeft: 18,
             paddingRight: 18,
-            fontSize: 40,
-            fontWeight: 700,
+            fontSize: 23,
+            fontWeight: 600,
+            lineHeight: 1.35,
             color: styleKind === "polaroid" ? "#161A22" : theme.colors.ink,
             textAlign: "center",
             position: "relative",

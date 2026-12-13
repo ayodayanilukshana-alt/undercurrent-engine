@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { SvgAsset } from "../assets/svgKit";
-import { useTheme } from "../theme";
+import { SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
 import { type CutoutStyle, FramedMedia, FullBleedBackdrop } from "./FramedMedia";
 import { SmartText } from "./SmartText";
@@ -140,12 +140,12 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
         <div
           style={{
             position: "absolute",
-            bottom: 120,
-            left: theme.margin,
+            bottom: 96,
+            left: 128,
             fontFamily: theme.fonts.display,
-            fontSize: 196,
+            fontSize: 184,
             fontWeight: 900,
-            color: hexWithAlpha(imageUrl ? "#FFFFFF" : theme.colors.ink, 0.12),
+            color: hexWithAlpha(theme.colors.isDark && imageUrl ? "#FFFFFF" : theme.colors.ink, 0.1),
             pointerEvents: "none",
             zIndex: 1,
           }}
@@ -154,15 +154,18 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
         </div>
       )}
 
-      <AbsoluteFill style={{ padding: theme.margin, justifyContent: "space-between", zIndex: 3 }}>
+      <SafeFrame style={{ justifyContent: "space-between" }}>
         {title && (
           <div
             style={{
-              fontSize: 60,
-              fontWeight: 900,
-              color: imageUrl ? "#FFFFFF" : theme.colors.ink,
-              textShadow: imageUrl ? "0 8px 28px rgba(0,0,0,0.88)" : "none",
-              transform: `translateY(${interpolate(titleSp, [0, 1], [30, 0])}px)`,
+              fontSize: TYPE_SCALE.sectionTitle.fontSize,
+              fontWeight: TYPE_SCALE.sectionTitle.fontWeight,
+              lineHeight: TYPE_SCALE.sectionTitle.lineHeight,
+              maxWidth: TYPE_SCALE.sectionTitle.maxWidth,
+              textWrap: "balance",
+              color: theme.colors.isDark && imageUrl ? "#FFFFFF" : theme.colors.ink,
+              textShadow: theme.colors.isDark && imageUrl ? "0 8px 28px rgba(0,0,0,0.88)" : "none",
+              transform: `translateY(${interpolate(titleSp, [0, 1], [22, 0])}px)`,
               opacity: interpolate(titleSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
             }}
           >
@@ -170,7 +173,7 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
           </div>
         )}
 
-        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 48 }}>
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 48, minHeight: 0 }}>
           {useA4Mechanic ? (
             <div style={{ display: "grid", gridTemplateColumns: imageUrl ? "1.15fr 0.85fr" : "1fr", gap: 44, width: "100%", alignItems: "center" }}>
               <AnimatedA4FoldMechanic />
@@ -178,16 +181,16 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
                 <FramedMedia
                   imageUrl={imageUrl}
                   badge={mediaBadge}
-                  height={520}
+                  height={480}
                   cutoutStyle={cutoutStyle}
                   scanner={scanner}
                 />
               )}
             </div>
           ) : imageUrl ? (
-            <div style={{ position: "relative", width: "100%", height: 600, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <div style={{ width: "78%" }}>
-                <FramedMedia imageUrl={imageUrl} badge={mediaBadge} height={560} cutoutStyle={cutoutStyle} scanner={scanner} />
+            <div style={{ position: "relative", width: "100%", height: 540, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div style={{ width: "76%" }}>
+                <FramedMedia imageUrl={imageUrl} badge={mediaBadge} height={500} cutoutStyle={cutoutStyle} scanner={scanner} />
               </div>
               {sortedLayers.map((layer, idx) => {
                 const sp = spring({ frame: Math.max(0, frame - Math.round(durationInFrames * 0.25) - idx * 5), fps, config: { damping: 14, stiffness: 190 } });
@@ -203,13 +206,13 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
                       zIndex: 6,
                     }}
                   >
-                    <SvgAsset asset={layer.asset} theme={theme} size={220} draw={draw} />
+                    <SvgAsset asset={layer.asset} theme={theme} size={210} draw={draw} />
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div style={{ position: "relative", width: "100%", height: 580 }}>
+            <div style={{ position: "relative", width: "100%", height: 540 }}>
               {sortedLayers.map((layer, idx) => {
                 const sp = spring({ frame: Math.max(0, frame - idx * 6), fps, config: { damping: 14, stiffness: 190 } });
                 const leftPct = `${layer.x ?? 50}%`;
@@ -227,7 +230,7 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
                       transform: `translate(-50%, -50%) translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${(sp * (layer.scale ?? 1.1)).toFixed(3)}) rotate(${rot}deg)`,
                     }}
                   >
-                    <SvgAsset asset={layer.asset} theme={theme} size={280} draw={draw} />
+                    <SvgAsset asset={layer.asset} theme={theme} size={260} draw={draw} />
                   </div>
                 );
               })}
@@ -238,19 +241,20 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
         {caption && (
           <div
             style={{
-              fontSize: 44,
-              fontWeight: 700,
-              color: imageUrl ? "#F8FAFC" : theme.colors.ink,
+              fontSize: TYPE_SCALE.caption.fontSize,
+              fontWeight: TYPE_SCALE.caption.fontWeight,
+              lineHeight: TYPE_SCALE.caption.lineHeight,
+              color: theme.colors.isDark && imageUrl ? "#CBD5E1" : hexWithAlpha(theme.colors.ink, 0.8),
               textAlign: "center",
-              textShadow: imageUrl ? "0 4px 18px rgba(0,0,0,0.9)" : "none",
-              transform: `translateY(${interpolate(capSp, [0, 1], [24, 0])}px)`,
+              textShadow: theme.colors.isDark && imageUrl ? "0 4px 16px rgba(0,0,0,0.9)" : "none",
+              transform: `translateY(${interpolate(capSp, [0, 1], [18, 0])}px)`,
               opacity: interpolate(capSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
             }}
           >
             <SmartText text={caption} />
           </div>
         )}
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };

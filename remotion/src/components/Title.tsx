@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { useTheme } from "../theme";
+import { SafeFrame, TYPE_SCALE, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
 import { FullBleedBackdrop, TornTapeBadge } from "./FramedMedia";
 import { SmartText } from "./SmartText";
@@ -26,7 +26,6 @@ export const Title: React.FC<TitleProps> = ({
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  // Staggered sub-beats across the scene: 0% backdrop -> 15% kicker -> 25% giant headline -> 48% rule & subtitle
   const kickerSp = spring({ frame: Math.max(0, frame - Math.round(durationInFrames * 0.08)), fps, config: { damping: 12, stiffness: 240 } });
   const headSp = spring({ frame: Math.max(0, frame - Math.round(durationInFrames * 0.16)), fps, config: { damping: 13, stiffness: 210 } });
   const ruleP = interpolate(frame, [Math.round(durationInFrames * 0.34), Math.round(durationInFrames * 0.62)], [0, 100], {
@@ -36,50 +35,56 @@ export const Title: React.FC<TitleProps> = ({
   });
   const subSp = spring({ frame: Math.max(0, frame - Math.round(durationInFrames * 0.44)), fps, config: { damping: 14, stiffness: 190 } });
 
-  const fgColor = theme.colors.isDark && imageUrl ? "#FFFFFF" : theme.colors.ink;
-  const subColor = theme.colors.isDark && imageUrl ? "#E2E8F0" : hexWithAlpha(theme.colors.ink, 0.84);
+  const useDarkScrim = Boolean(imageUrl) || theme.colors.isDark;
+  const fgColor = useDarkScrim ? "#FFFFFF" : theme.colors.ink;
+  const subColor = useDarkScrim ? "#E2E8F0" : hexWithAlpha(theme.colors.ink, 0.84);
 
   return (
     <AbsoluteFill>
-      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.60} />
+      <FullBleedBackdrop imageUrl={imageUrl} darkness={0.62} />
+
+      {/* Strong directional dark gradient scrim behind the text zone */}
+      {useDarkScrim && (
+        <AbsoluteFill
+          style={{
+            background: "linear-gradient(90deg, rgba(10,12,18,0.86) 0%, rgba(10,12,18,0.68) 65%, rgba(10,12,18,0.35) 100%)",
+            pointerEvents: "none",
+            zIndex: 1,
+          }}
+        />
+      )}
 
       {/* Giant Z-depth background watermark layered behind foreground headline */}
       {watermark && (
         <div
           style={{
             position: "absolute",
-            top: 84,
-            left: theme.margin,
-            right: theme.margin,
+            top: 88,
+            left: 128,
+            right: 128,
             fontFamily: theme.fonts.display,
-            fontSize: 210,
+            fontSize: 200,
             fontWeight: 900,
             lineHeight: 0.92,
-            color: hexWithAlpha(fgColor, 0.11),
+            color: hexWithAlpha(fgColor, 0.09),
             pointerEvents: "none",
-            transform: `translateX(${interpolate(frame, [0, durationInFrames], [40, -60])}px)`,
+            transform: `translateX(${interpolate(frame, [0, durationInFrames], [30, -40])}px)`,
+            zIndex: 2,
           }}
         >
           {watermark}
         </div>
       )}
 
-      <AbsoluteFill
-        style={{
-          padding: theme.margin,
-          justifyContent: "flex-end",
-          alignItems: "flex-start",
-          paddingBottom: theme.margin + 40,
-        }}
-      >
+      <SafeFrame style={{ justifyContent: "flex-end", alignItems: "flex-start" }}>
         {(kicker || number !== undefined) && (
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 20,
-              marginBottom: 28,
-              transform: `scale(${interpolate(kickerSp, [0, 1], [0.78, 1])})`,
+              gap: 18,
+              marginBottom: 24,
+              transform: `scale(${interpolate(kickerSp, [0, 1], [0.85, 1])})`,
               opacity: interpolate(kickerSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
             }}
           >
@@ -87,11 +92,13 @@ export const Title: React.FC<TitleProps> = ({
               <span
                 style={{
                   fontFamily: theme.fonts.mono,
-                  fontSize: 40,
-                  fontWeight: 800,
+                  fontSize: TYPE_SCALE.eyebrow.fontSize,
+                  fontWeight: TYPE_SCALE.eyebrow.fontWeight,
+                  letterSpacing: TYPE_SCALE.eyebrow.letterSpacing,
+                  textTransform: "uppercase",
                   backgroundColor: theme.colors.accent1,
                   color: theme.colors.inkOnAccent1,
-                  padding: "8px 22px",
+                  padding: "7px 16px",
                   borderRadius: theme.radius,
                 }}
               >
@@ -104,13 +111,14 @@ export const Title: React.FC<TitleProps> = ({
 
         <div
           style={{
-            fontSize: 98,
-            fontWeight: 900,
-            lineHeight: 1.04,
+            fontSize: TYPE_SCALE.heroTitle.fontSize,
+            fontWeight: TYPE_SCALE.heroTitle.fontWeight,
+            lineHeight: TYPE_SCALE.heroTitle.lineHeight,
+            maxWidth: TYPE_SCALE.heroTitle.maxWidth,
+            textWrap: "balance",
             color: fgColor,
-            maxWidth: 1580,
-            textShadow: imageUrl ? "0 14px 42px rgba(0,0,0,0.88)" : "none",
-            transform: `translateY(${interpolate(headSp, [0, 1], [48, 0])}px)`,
+            textShadow: useDarkScrim ? "0 10px 32px rgba(0,0,0,0.85)" : "none",
+            transform: `translateY(${interpolate(headSp, [0, 1], [38, 0])}px)`,
             opacity: interpolate(headSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
           }}
         >
@@ -120,11 +128,11 @@ export const Title: React.FC<TitleProps> = ({
         <div
           style={{
             width: `${ruleP}%`,
-            maxWidth: 580,
-            height: Math.max(6, theme.stroke * 1.8),
+            maxWidth: 480,
+            height: Math.max(5, theme.stroke * 1.6),
             backgroundColor: theme.colors.accent1,
-            marginTop: 32,
-            marginBottom: subtitle ? 28 : 0,
+            marginTop: 28,
+            marginBottom: subtitle ? 24 : 0,
             borderRadius: theme.radius,
           }}
         />
@@ -132,20 +140,21 @@ export const Title: React.FC<TitleProps> = ({
         {subtitle && (
           <div
             style={{
-              fontSize: 46,
-              fontWeight: 600,
-              lineHeight: 1.32,
+              fontSize: TYPE_SCALE.body.fontSize,
+              fontWeight: TYPE_SCALE.body.fontWeight,
+              lineHeight: TYPE_SCALE.body.lineHeight,
+              maxWidth: TYPE_SCALE.body.maxWidth,
+              textWrap: "balance",
               color: subColor,
-              maxWidth: 1440,
-              textShadow: imageUrl ? "0 6px 24px rgba(0,0,0,0.9)" : "none",
-              transform: `translateY(${interpolate(subSp, [0, 1], [30, 0])}px)`,
+              textShadow: useDarkScrim ? "0 4px 18px rgba(0,0,0,0.85)" : "none",
+              transform: `translateY(${interpolate(subSp, [0, 1], [24, 0])}px)`,
               opacity: interpolate(subSp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
             }}
           >
             <SmartText text={subtitle} />
           </div>
         )}
-      </AbsoluteFill>
+      </SafeFrame>
     </AbsoluteFill>
   );
 };
