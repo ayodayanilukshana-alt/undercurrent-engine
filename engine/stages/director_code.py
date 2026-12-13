@@ -30,7 +30,7 @@ Imports:
     useLook, useSec, useProg, clamp, ease, easeInOut, type K
   } from "../toolkit";
 
-Key Prop Signatures:
+Key Prop Signatures (NEVER pass .json paths into src/imageSrc/mapPlateSrc/paperSrc/deskSrc — ONLY .jpg/.png/.webp raster images):
     - useSec(): returns { f, fps, s, durationS, fr } — ALWAYS destructure `const { f, fps, s, durationS, fr } = useSec();` (NOT a number!).
   - CameraWorld: { keys: K[] ({ t: number; x: number; y: number; z?: number; r?: number; rx?: number; ry?: number }[]), children }
   - ThreeStage: { w?: number; h?: number; deskSrc?: string }
@@ -71,8 +71,33 @@ VALID_SFX = {
 }
 
 
-def sanitize_tsx(code: str, chapter_idx: int) -> str:
-    """Validate generated TSX contains no dangerous APIs, unauthorized imports, or network calls."""
+IMAGE_PROP_JSON_RE = re.compile(
+    r"""(\b(?:src|imageSrc|mapSrc|mapPlateSrc|printSrc|paperSrc|deskSrc)\s*=\s*(?:\{\s*staticFile\(\s*)?["'])([^"']+\.json)(["']\s*\)?\s*\}?)""",
+    re.IGNORECASE,
+)
+
+
+def _rewrite_json_image_props(txt: str, public_dir: Path | None = None) -> str:
+    """Auto-rewrite any `.json` file accidentally placed inside an image prop to its `.png` sibling."""
+    def _repl(match: re.Match) -> str:
+        prefix, path_str, suffix = match.group(1), match.group(2), match.group(3)
+        png_cand = re.sub(r"\.json$", ".png", path_str, flags=re.IGNORECASE)
+        jpg_cand = re.sub(r"\.json$", ".jpg", path_str, flags=re.IGNORECASE)
+        chosen = png_cand
+        if public_dir is not None:
+            if (public_dir / png_cand).is_file():
+                chosen = png_cand
+            elif (public_dir / jpg_cand).is_file():
+                chosen = jpg_cand
+            elif (public_dir / Path(path_str).parent / "mapplate.jpg").is_file():
+                chosen = (Path(path_str).parent / "mapplate.jpg").as_posix()
+        return f"{prefix}{chosen}{suffix}"
+
+    return IMAGE_PROP_JSON_RE.sub(_repl, txt)
+
+
+def sanitize_tsx(code: str, chapter_idx: int, public_dir: Path | None = None) -> str:
+    """Validate generated TSX contains no dangerous APIs, unauthorized imports, or .json image props."""
     txt = str(code or "").strip()
     m = re.search(r"```(?:tsx|typescript|ts)?\s*([\s\S]*?)\s*```", txt)
     if m and "import " in m.group(1):
@@ -86,6 +111,13 @@ def sanitize_tsx(code: str, chapter_idx: int) -> str:
         mod = imp_m.group(1).strip()
         if mod not in ALLOWED_IMPORTS and not mod.startswith(("../", "./")):
             raise ValueError(f"unauthorized_import:{mod}")
+
+    if public_dir is None:
+        default_pub = SCHEMAS_DIR.parent / "remotion" / "public"
+        public_dir = default_pub if default_pub.is_dir() else None
+    txt = _rewrite_json_image_props(txt, public_dir=public_dir)
+    if IMAGE_PROP_JSON_RE.search(txt):
+        raise ValueError("json_path_in_image_prop")
 
     comp_name = f"Chapter_{chapter_idx}"
     if comp_name not in txt:

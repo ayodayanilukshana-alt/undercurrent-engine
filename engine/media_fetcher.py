@@ -417,6 +417,14 @@ def fetch_story_assets(
                 "artist": vrec.get("artist"),
             })
 
+    RASTER_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+    verified_photos = [
+        p for p in photos
+        if str(p.get("src") or "").lower().endswith(RASTER_EXTS)
+        and (base_dir / Path(p["src"]).name).is_file()
+    ]
+    map_png_name = "map_plate.png" if (base_dir / "map_plate.png").is_file() else textures["mapplate"]
+
     manifest = {
         "topic": topic,
         "look": look,
@@ -427,12 +435,13 @@ def fetch_story_assets(
             "grain_prefix": prefix_fn(textures["grain_prefix"]),
         },
         "map": {
-            "src": prefix_fn("map_plate.json"),
+            "imageSrc": prefix_fn(map_png_name),
+            "dataJson": prefix_fn("map_plate.json"),
             "w": map_doc["w"],
             "h": map_doc["h"],
             "areas": sorted(map_doc["shapes"].keys())[:25],
         },
-        "photos": photos,
+        "photos": verified_photos,
         "videos": videos,
         "rights": rights,
     }

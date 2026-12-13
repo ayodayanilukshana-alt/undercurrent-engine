@@ -54,10 +54,11 @@ def test_media_prep_tools(monkeypatch, tmp_path):
     assert dst_img.is_file() and info["aspect"] == pytest.approx(1000 / 700, rel=0.02)
     assert info["low_res_warning"] is False
 
-    # 3. make_map (offline GeoJSON from remotion/src/data/worldGeo.ts)
+    # 3. make_map (offline GeoJSON from remotion/src/data/worldGeo.ts) -> produces both .json and raster .png
     map_out = tmp_path / "map.json"
     mdoc = make_map.build_map_plate(map_out, lon0=-12, lon1=30, lat_top=58)
     assert map_out.is_file() and mdoc["w"] == 2400 and len(mdoc["shapes"]) >= 1
+    assert map_out.with_suffix(".png").is_file()
 
     # 4. align
     words_out = tmp_path / "words.json"
@@ -105,6 +106,17 @@ def test_director_code_sanitizer_repair_and_fallback(monkeypatch, tmp_path):
 
     with pytest.raises(ValueError, match="unauthorized_import"):
         director_code.sanitize_tsx('import axios from "axios"; export const Chapter_0 = () => null;', 0)
+
+    # Verify JSON paths inside image props are rewritten to raster .png and safeImageSrc exists in toolkit
+    rewritten = director_code.sanitize_tsx(
+        'import React from "react";\nimport { AnimatedMap, ArchivalPrint } from "../toolkit";\n'
+        'export const Chapter_0 = () => (<><AnimatedMap x={0} y={0} mapPlateSrc="v3_demo/map_plate.json" />'
+        '<ArchivalPrint src="v3_demo/map_plate.json" w={600} keys={[{t:0,x:0,y:0}]} t0={0} /></>);',
+        0,
+    )
+    assert "map_plate.json" not in rewritten
+    assert "map_plate.png" in rewritten
+    assert "export function safeImageSrc" in Path("remotion/src/toolkit/media.tsx").read_text(encoding="utf-8")
 
     # Set up isolated remotion workspace dir to avoid touching repo generated/Chapter_0.tsx
     fake_rem = tmp_path / "remotion"

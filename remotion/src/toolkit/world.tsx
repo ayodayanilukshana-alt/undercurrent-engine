@@ -134,6 +134,13 @@ export const ThreeStage: React.FC<{
   const { s } = useSec();
   const spotX = 50 + Math.sin(s * 0.25) * 6;
 
+  const safeDeskSrc = (() => {
+    const clean = String(deskSrc || "").trim();
+    if (!clean) return "";
+    const fixed = /\.json$/i.test(clean) ? clean.replace(/\.json$/i, ".png") : clean;
+    return fixed.startsWith("/") || fixed.startsWith("data:") ? fixed : staticFile(fixed);
+  })();
+
   return (
     <div
       style={{
@@ -145,9 +152,9 @@ export const ThreeStage: React.FC<{
         background: `radial-gradient(ellipse 68% 58% at ${spotX.toFixed(1)}% 38%, ${look.colors.stageHighlight} 0%, ${look.colors.stage} 74%)`,
       }}
     >
-      {deskSrc ? (
+      {safeDeskSrc ? (
         <Img
-          src={deskSrc.startsWith("/") || deskSrc.startsWith("data:") ? deskSrc : staticFile(deskSrc)}
+          src={safeDeskSrc}
           style={{
             position: "absolute",
             inset: 0,

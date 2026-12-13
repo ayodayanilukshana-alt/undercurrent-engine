@@ -15,10 +15,21 @@ import {
   useLook,
 } from "./world";
 
+export function safeImageSrc(src?: string): string {
+  const clean = String(src || "").trim();
+  if (!clean) return "";
+  // Never pass a .json metadata file into <Img>; swap to sibling .png raster plate
+  if (/\.json$/i.test(clean)) {
+    return clean.replace(/\.json$/i, ".png");
+  }
+  return clean;
+}
+
 export function resolveAssetSrc(src: string): string {
-  if (!src) return "";
-  if (src.startsWith("data:") || src.startsWith("/")) return src;
-  return staticFile(src);
+  const clean = safeImageSrc(src);
+  if (!clean) return "";
+  if (clean.startsWith("data:") || clean.startsWith("/")) return clean;
+  return staticFile(clean);
 }
 
 export const printBox = (w: number, aspect: number, borderRatio = 0.04) => {
@@ -98,6 +109,9 @@ export const ArchivalPrint: React.FC<{
   const r = kf(keys, s, "r", 0) + (1 - p) * from[2];
   const lift = Math.max(0, 1 - p);
 
+  const resolvedSrc = resolveAssetSrc(src);
+  const resolvedPaper = paperSrc ? resolveAssetSrc(paperSrc) : "";
+
   return (
     <div
       style={{
@@ -116,9 +130,9 @@ export const ArchivalPrint: React.FC<{
         boxShadow: `0 ${(18 + 46 * lift).toFixed(0)}px ${(40 + 55 * lift).toFixed(0)}px ${look.colors.shadowColor}`,
       }}
     >
-      {paperSrc && (
+      {resolvedPaper && (
         <Img
-          src={resolveAssetSrc(paperSrc)}
+          src={resolvedPaper}
           style={{
             position: "absolute",
             inset: 0,
@@ -130,17 +144,28 @@ export const ArchivalPrint: React.FC<{
           }}
         />
       )}
-      <Img
-        src={resolveAssetSrc(src)}
-        style={{
-          position: "relative",
-          width: w,
-          height: w / Math.max(0.25, aspect),
-          objectFit: "cover",
-          display: "block",
-          filter: look.lighting.gradeFilter,
-        }}
-      />
+      {resolvedSrc ? (
+        <Img
+          src={resolvedSrc}
+          style={{
+            position: "relative",
+            width: w,
+            height: w / Math.max(0.25, aspect),
+            objectFit: "cover",
+            display: "block",
+            filter: look.lighting.gradeFilter,
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            position: "relative",
+            width: w,
+            height: w / Math.max(0.25, aspect),
+            backgroundColor: look.colors.paper,
+          }}
+        />
+      )}
       <div
         style={{
           position: "absolute",

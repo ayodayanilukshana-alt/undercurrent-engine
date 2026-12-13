@@ -88,6 +88,26 @@ def build_map_plate(
     out = Path(out_json)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(out_doc, ensure_ascii=False), encoding="utf-8")
+
+    # Also render a sibling raster PNG plate so any <Img src=...> reference has a real image
+    try:
+        from PIL import Image, ImageDraw
+        png_path = out.with_suffix(".png")
+        im = Image.new("RGB", (w, h), (38, 42, 48))
+        draw = ImageDraw.Draw(im)
+        for gx in range(0, w, max(80, w // 16)):
+            draw.line([(gx, 0), (gx, h)], fill=(52, 58, 66), width=2)
+        for gy in range(0, h, max(80, h // 9)):
+            draw.line([(0, gy), (w, gy)], fill=(52, 58, 66), width=2)
+        for paths in shapes.values():
+            for d in paths:
+                pts = [tuple(map(float, pair.split(","))) for pair in d.lstrip("M").rstrip("Z").split("L") if "," in pair]
+                if len(pts) >= 3:
+                    draw.polygon(pts, fill=(138, 124, 96), outline=(205, 188, 152))
+        im.save(png_path, format="PNG")
+    except Exception:
+        pass
+
     return out_doc
 
 
