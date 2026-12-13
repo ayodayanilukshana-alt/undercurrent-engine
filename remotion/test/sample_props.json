@@ -1,0 +1,225 @@
+{
+  "style_dna": {
+    "palette": {
+      "bg": "#F6F2E9",
+      "ink": "#16243B",
+      "accent1": "#D97706",
+      "accent2": "#335C67",
+      "muted": "#6E6A61"
+    },
+    "typography": {
+      "display": "Playfair Display",
+      "body": "Inter",
+      "mono_numbers": "IBM Plex Mono",
+      "case": "title"
+    },
+    "texture": "paper",
+    "illustration": {
+      "stroke_width": 3,
+      "corner": "sharp",
+      "fill_style": "hatched"
+    },
+    "motion": {
+      "easing": "easeInOutCubic",
+      "default_ms": 480
+    },
+    "layout": {
+      "card": "ledger",
+      "safe_margin_px": 96
+    },
+    "pacing": {
+      "avg_scene_s": 6.5,
+      "pattern_interrupt_every_s": 35
+    },
+    "map_style": "none",
+    "camera": "slow-push"
+  },
+  "scenes_data": {
+    "fps": 24,
+    "width": 1920,
+    "height": 1080,
+    "scenes": [
+      {
+        "id": "s01",
+        "start_s": 0.0,
+        "end_s": 3.0,
+        "chapter": 0,
+        "weight": "simple",
+        "component": "Title",
+        "props": {
+          "number": 1,
+          "kicker": "THE QUIET STANDARD",
+          "text": "Why Every Sheet in Your Printer Is A4",
+          "subtitle": "A 1786 mathematical curiosity that quietly replaced a hundred local paper sizes."
+        },
+        "narration_ids": ["n001"]
+      },
+      {
+        "id": "s02",
+        "start_s": 3.0,
+        "end_s": 5.5,
+        "chapter": 0,
+        "weight": "simple",
+        "component": "KineticText",
+        "props": {
+          "text": "Fold one sheet in half and its proportions never change.",
+          "emphasisWords": ["half", "proportions", "never"],
+          "style": "highlight",
+          "align": "center"
+        },
+        "narration_ids": ["n002"]
+      },
+      {
+        "id": "s03",
+        "start_s": 5.5,
+        "end_s": 8.5,
+        "chapter": 1,
+        "weight": "heavy",
+        "component": "IllustrationScene",
+        "props": {
+          "title": "The 1 : 1.4142 Geometry",
+          "caption": "Only one rectangle preserves its aspect ratio when halved.",
+          "layers": [
+            { "asset": "paper-sheet", "x": 30, "y": 50, "z": 1, "scale": 1.25, "motion": "float" },
+            { "asset": "compass", "x": 52, "y": 46, "z": 2, "scale": 1.15, "motion": "pulse" },
+            { "asset": "ruler", "x": 74, "y": 54, "z": 3, "scale": 1.2, "motion": "drift" }
+          ]
+        },
+        "narration_ids": ["n003"]
+      },
+      {
+        "id": "s04",
+        "start_s": 8.5,
+        "end_s": 11.0,
+        "chapter": 1,
+        "weight": "simple",
+        "component": "ChapterCard",
+        "props": {
+          "number": 1,
+          "text": "A Letter to an Engineer",
+          "subtitle": "How a Göttingen physicist spotted the ratio inside everyday stationery."
+        },
+        "narration_ids": ["n004"]
+      },
+      {
+        "id": "s05",
+        "start_s": 11.0,
+        "end_s": 13.5,
+        "chapter": 1,
+        "weight": "simple",
+        "component": "QuoteCard",
+        "props": {
+          "text": "The shape stays geometrically similar every single time the sheet is folded.",
+          "attribution": "Georg Christoph Lichtenberg",
+          "year": "1786",
+          "sourceId": "s1"
+        },
+        "narration_ids": ["n005"]
+      },
+      {
+        "id": "s06",
+        "start_s": 13.5,
+        "end_s": 16.5,
+        "chapter": 2,
+        "weight": "standard",
+        "component": "Timeline",
+        "props": {
+          "title": "From Curiosity to Global Rule",
+          "highlight": 2,
+          "events": [
+            { "date": "1786", "label": "Lichtenberg defines the √2 ratio" },
+            { "date": "1922", "label": "Walter Porstmann writes DIN 476" },
+            { "date": "1975", "label": "ISO 216 standardizes A4 worldwide" }
+          ]
+        },
+        "narration_ids": ["n006"]
+      },
+      {
+        "id": "s07",
+        "start_s": 16.5,
+        "end_s": 19.5,
+        "chapter": 2,
+        "weight": "heavy",
+        "component": "MapReveal",
+        "props": {
+          "title": "From Berlin to Five Continents",
+          "regionIds": ["germany", "europe", "uk", "india", "australia"],
+          "route": ["berlin", "london", "mumbai"],
+          "labels": ["berlin", "london", "mumbai"]
+        },
+        "narration_ids": ["n007"]
+      },
+      {
+        "id": "s08",
+        "start_s": 19.5,
+        "end_s": 22.5,
+        "chapter": 3,
+        "weight": "standard",
+        "component": "DiagramFlow",
+        "props": {
+          "title": "One Square Meter Divided Cleanly",
+          "nodes": [
+            { "id": "a0", "label": "A0 Sheet", "subtitle": "1.00 m² area" },
+            { "id": "a1", "label": "Fold × 2", "subtitle": "A1 & A2 halves" },
+            { "id": "a4", "label": "A4 Sheet", "subtitle": "210 × 297 mm" }
+          ],
+          "edges": [
+            { "from": "a0", "to": "a1", "label": "Zero trim waste" },
+            { "from": "a1", "to": "a4", "label": "80 g/m² = 5 g per page" }
+          ],
+          "revealOrder": ["a0", "a1", "a4"]
+        },
+        "narration_ids": ["n008"]
+      },
+      {
+        "id": "s09",
+        "start_s": 22.5,
+        "end_s": 25.0,
+        "chapter": 3,
+        "weight": "standard",
+        "component": "StatCounter",
+        "props": {
+          "label": "ISO 216 A4 Long Edge",
+          "from": 0,
+          "to": 297,
+          "unit": "mm (× 210 mm)",
+          "comparison": "Exact area: 1/16th of a square meter",
+          "claim_id": "c1"
+        },
+        "narration_ids": ["n009"]
+      },
+      {
+        "id": "s10",
+        "start_s": 25.0,
+        "end_s": 27.5,
+        "chapter": 3,
+        "weight": "standard",
+        "component": "BarRace",
+        "props": {
+          "title": "Share of Countries Using A4 vs US Letter",
+          "unit": "%",
+          "series": [
+            { "label": "ISO 216 (A4)", "value": 94, "highlight": true },
+            { "label": "US Letter", "value": 6, "highlight": false }
+          ]
+        },
+        "narration_ids": ["n010"]
+      },
+      {
+        "id": "s11",
+        "start_s": 27.5,
+        "end_s": 30.0,
+        "chapter": 3,
+        "weight": "simple",
+        "component": "SourceCard",
+        "props": {
+          "sourceId": "s2",
+          "date": "1922 / 1975",
+          "text": "DIN 476 & ISO 216: Writing paper and certain classes of printed matter — Trimmed sizes — A and B series.",
+          "attribution": "Deutsches Institut für Normung & International Organization for Standardization"
+        },
+        "narration_ids": ["n011"]
+      }
+    ]
+  }
+}

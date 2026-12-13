@@ -1,0 +1,97 @@
+import json
+from pathlib import Path
+import re
+import sys
+
+import jsonschema
+
+sys.path.insert(0, "engine")
+
+import style_distance
+
+
+def _extract_theme_dna_from_ts(ts_path: Path) -> dict:
+    """Parse exported object literal from remotion/src/themes/<slug>.ts."""
+    raw = ts_path.read_text(encoding="utf-8")
+    m = re.search(r"export const \w+\s*:\s*StyleDNA\s*=\s*(\{.*\});", raw, re.S)
+    assert m, f"Could not parse StyleDNA in {ts_path}"
+    obj_src = m.group(1)
+    # Convert TS object keys & trailing commas to valid JSON
+    obj_src = re.sub(r'([{\s,])([A-Za-z_][A-Za-z0-9_]*)\s*:', r'\1"\2":', obj_src)
+    obj_src = re.sub(r",\s*([}\]])", r"\1", obj_src)
+    return json.loads(obj_src)
+
+
+def _asset_kit_ids() -> set[str]:
+    raw = Path("remotion/src/assets/svgKit.tsx").read_text(encoding="utf-8")
+    m = re.search(r"export const ASSET_KIT_IDS\s*=\s*\[(.*?)\]\s*as const", raw, re.S)
+    assert m
+    return set(re.findall(r'"([^"]+)"', m.group(1)))
+
+
+def test_sample_props_validates_against_schemas():
+    props = json.loads(Path("remotion/test/sample_props.json").read_text(encoding="utf-8"))
+    style_schema = json.loads(Path("schemas/style_dna.schema.json").read_text(encoding="utf-8"))
+    scene_schema = json.loads(Path("schemas/scene.schema.json").read_text(encoding="utf-8"))
+
+    # 1. Validate style_dna directly against schemas/style_dna.schema.json
+    jsonschema.validate(instance=props["style_dna"], schema=style_schema)
+
+    # 2. Validate scenes_data structure and each scene item against schemas/scene.schema.json
+    scenes_data = props["scenes_data"]
+    assert scenes_data["fps"] == 24
+    assert scenes_data["width"] == 1920
+    assert scenes_data["height"] == 1080
+    scenes = scenes_data["scenes"]
+    assert len(scenes) == 11
+    assert scenes[0]["start_s"] == 0.0
+    assert scenes[-1]["end_s"] == 30.0
+
+    # Validate against scene_schema with minItems adjusted only for the 30s (11-scene) showcase fixture
+    fixture_schema = json.loads(json.dumps(scene_schema))
+    fixture_schema["properties"]["scenes"]["minItems"] = 11
+    jsonschema.validate(instance=scenes_data, schema=fixture_schema)
+
+    # Check contiguous timing, <= 14s per scene, all 11 components covered, and valid SVG kit asset IDs
+    expected_components = set(scene_schema["properties"]["scenes"]["items"]["properties"]["component"]["enum"])
+    found_components = set()
+    kit_ids = _asset_kit_ids()
+    assert len(kit_ids) >= 30
+
+    for idx, sc in enumerate(scenes):
+        if idx > 0:
+            assert sc["start_s"] == scenes[idx - 1]["end_s"]
+        assert 0 < (sc["end_s"] - sc["start_s"]) <= 14.0
+        found_components.add(sc["component"])
+        if sc["component"] == "IllustrationScene":
+            for layer in sc["props"].get("layers", []):
+                assert layer["asset"] in kit_ids, f"Unknown asset {layer['asset']}"
+
+    assert found_components == expected_components
+
+
+def test_starter_themes_pass_schema_and_style_distance():
+    style_schema = json.loads(Path("schemas/style_dna.schema.json").read_text(encoding="utf-8"))
+    dnas = {}
+    for slug in ("the-quiet-standard", "chokepoint-atlas", "nopenena-lowa"):
+        dna = _extract_theme_dna_from_ts(Path(f"remotion/src/themes/{slug}.ts"))
+        jsonschema.validate(instance=dna, schema=style_schema)
+        dnas[slug] = dna
+
+    report = style_distance.network_report(dnas, min_dist=0.35)
+    assert report["ok"] is True, f"Starter themes too similar: {report}"
+
+
+def test_remotion_components_static_guardrails():
+    comp_dir = Path("remotion/src/components")
+    files = sorted(comp_dir.glob("*.tsx"))
+    assert len(files) >= 11
+
+    for f in files:
+        txt = f.read_text(encoding="utf-8")
+        assert "Math.random" not in txt, f"{f.name} uses Math.random"
+        assert "Date.now" not in txt, f"{f.name} uses Date.now"
+        assert "http://" not in txt and "https://" not in txt, f"{f.name} references external URL"
+        for m in re.finditer(r"fontSize\s*:\s*(\d+)", txt):
+            size = int(m.group(1))
+            assert size >= 40, f"{f.name} has fontSize {size} < 40"
