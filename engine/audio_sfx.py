@@ -18,6 +18,22 @@ SFX_NAMES = (
 )
 
 
+def _run_ffmpeg(cmd: list[str], timeout: int = SUBPROCESS_TIMEOUT_S) -> subprocess.CompletedProcess:
+    """Run an FFmpeg command and print full stderr on failure."""
+    proc = subprocess.run(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    if proc.returncode != 0:
+        err_out = (proc.stderr or proc.stdout or "").strip()
+        print(f"[FFMPEG ERROR exit={proc.returncode}] cmd={' '.join(cmd)}\n{err_out}", flush=True)
+        raise subprocess.CalledProcessError(proc.returncode, cmd, output=proc.stdout, stderr=proc.stderr)
+    return proc
+
+
 def _write_mono_wav(path: Path, samples: np.ndarray, sr: int = SAMPLE_RATE) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     clipped = np.clip(samples, -0.98, 0.98)
@@ -131,15 +147,11 @@ def synthesize_music_bed(duration_s: float, out_wav: str | Path, sr: int = SAMPL
     if music_dir.is_dir():
         tracks = sorted([p for p in music_dir.iterdir() if p.suffix.lower() in (".mp3", ".wav", ".ogg", ".m4a")])
         if tracks:
-            subprocess.run(
+            _run_ffmpeg(
                 [
                     "ffmpeg", "-nostdin", "-y", "-stream_loop", "-1", "-i", str(tracks[0]),
                     "-t", f"{duration_s:.3f}", "-ar", str(sr), "-ac", "1", "-c:a", "pcm_s16le", str(out),
                 ],
-                check=True,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
                 timeout=SUBPROCESS_TIMEOUT_S,
             )
             return out
@@ -281,34 +293,61 @@ def mix_documentary_audio(
 
     sfx_wav = build_sfx_track(total_dur, plan_sfx_events(scenes_data), wdir / "sfx", wdir / "sfx_track.wav")
 
-    # Voice EQ/comp (80Hz highpass + warm presence + 3.2kHz clarity) -> sidechain duck music -> amix -> -14 LUFS
-    filter_complex = (
-        "[0:a]aresample=48000,highpass=f=80,equalizer=f=180:t=q:w=1.2:g=2.5,"
-        "equalizer=f=3200:t=q:w=1.4:g=2.2,acompressor=threshold=-18dB:ratio=3:attack=10:release=140[v];"
-        "[1:a]aresample=48000,volume=0.38[m];"
-        "[m][v]sidechaincompress=threshold=0.04:ratio=7:attack=20:release=350[duck];"
-        "[2:a]aresample=48000,volume=0.55[sfx];"
-        "[v][duck][sfx]amix=inputs=3:duration=longest:normalize=0,"
-        "loudnorm=I=-14:TP=-1.5:LRA=11[out]"
+    raw_mix_wav = wdir / "raw_mix.wav"
+
+    # Step A: EQ/compress voice -> asplit=2 -> sidechain-duck music -> mix voice + ducked music + SFX
+    step_a_filter = (
+        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        "highpass=f=80,equalizer=f=180:t=q:w=1.2:g=2.5,equalizer=f=3200:t=q:w=1.4:g=2.2,"
+        "acompressor=threshold=-18dB:ratio=3:attack=10:release=140,asplit=2[v_sc][v_mix];"
+        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.35[m];"
+        "[m][v_sc]sidechaincompress=threshold=0.04:ratio=6:attack=20:release=400:level_sc=1[duck];"
+        "[2:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.55[sfx];"
+        "[v_mix][duck][sfx]amix=inputs=3:duration=longest:dropout_transition=2:normalize=0[out]"
     )
-    subprocess.run(
-        [
+    try:
+        _run_ffmpeg([
             "ffmpeg", "-nostdin", "-y",
             "-i", str(voice_p),
             "-i", str(music_wav),
             "-i", str(sfx_wav),
-            "-filter_complex", filter_complex,
+            "-filter_complex", step_a_filter,
+            "-map", "[out]",
+            "-t", f"{total_dur:.3f}",
+            "-ar", str(SAMPLE_RATE),
+            "-ac", "2",
+            "-c:a", "pcm_s16le",
+            str(raw_mix_wav),
+        ])
+        # Step B: Normalize to -14 LUFS and peak-limit cleanly
+        _run_ffmpeg([
+            "ffmpeg", "-nostdin", "-y",
+            "-i", str(raw_mix_wav),
+            "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.95",
+            "-ar", str(SAMPLE_RATE),
+            "-ac", "2",
+            "-c:a", "pcm_s16le",
+            str(out_p),
+        ])
+    except Exception as exc:
+        print(f"[WARN] Primary two-step audio mix failed ({exc}); using universal fallback mix", flush=True)
+        fallback_filter = (
+            "[0:a]aresample=48000,highpass=f=80,volume=1.0[v];"
+            "[1:a]aresample=48000,volume=0.22[m];"
+            "[2:a]aresample=48000,volume=0.55[sfx];"
+            "[v][m][sfx]amix=inputs=3:duration=longest:dropout_transition=2,dynaudnorm,volume=0.95[out]"
+        )
+        _run_ffmpeg([
+            "ffmpeg", "-nostdin", "-y",
+            "-i", str(voice_p),
+            "-i", str(music_wav),
+            "-i", str(sfx_wav),
+            "-filter_complex", fallback_filter,
             "-map", "[out]",
             "-t", f"{total_dur:.3f}",
             "-ar", str(SAMPLE_RATE),
             "-ac", "2",
             "-c:a", "pcm_s16le",
             str(out_p),
-        ],
-        check=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        timeout=SUBPROCESS_TIMEOUT_S,
-    )
+        ])
     return out_p

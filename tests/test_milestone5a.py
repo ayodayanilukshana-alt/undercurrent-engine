@@ -121,6 +121,44 @@ def test_audio_sfx_procedural_pack_and_cues(tmp_path):
     assert sfx_track.is_file() and sfx_track.stat().st_size > 100000
 
 
+def test_mix_documentary_audio_two_step_and_fallback(monkeypatch, tmp_path):
+    import subprocess
+    voice_wav = audio_sfx._write_mono_wav(tmp_path / "voice.wav", audio_sfx.np.zeros(48000))
+    scenes_data = {"scenes": [{"id": "s1", "start_s": 0.0, "end_s": 1.0, "component": "Title", "props": {}}]}
+    monkeypatch.setattr(audio_sfx.subprocess, "check_output", lambda *a, **kw: "1.0\n")
+
+    # 1. Verify two-step mix uses asplit=2 and loudnorm+alimiter
+    cmds = []
+
+    def fake_run(cmd, **kw):
+        cmds.append(cmd)
+        Path(cmd[-1]).write_bytes(b"RIFFfakewav")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(audio_sfx.subprocess, "run", fake_run)
+    out1 = audio_sfx.mix_documentary_audio(voice_wav, scenes_data, tmp_path / "mix1.wav", work_dir=tmp_path / "w1")
+    assert out1.is_file()
+    assert len(cmds) == 2
+    assert "asplit=2[v_sc][v_mix]" in cmds[0][cmds[0].index("-filter_complex") + 1]
+    assert "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.95" in cmds[1][cmds[1].index("-af") + 1]
+
+    # 2. Verify exit code 234 triggers stderr log + universal fallback mix
+    fb_cmds = []
+
+    def flaky_run(cmd, **kw):
+        fb_cmds.append(cmd)
+        if len(fb_cmds) == 1:
+            return subprocess.CompletedProcess(cmd, 234, "", "Invalid argument in filtergraph")
+        Path(cmd[-1]).write_bytes(b"RIFFfallback")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(audio_sfx.subprocess, "run", flaky_run)
+    out2 = audio_sfx.mix_documentary_audio(voice_wav, scenes_data, tmp_path / "mix2.wav", work_dir=tmp_path / "w2")
+    assert out2.is_file() and out2.read_bytes() == b"RIFFfallback"
+    assert len(fb_cmds) == 2
+    assert "dynaudnorm" in fb_cmds[1][fb_cmds[1].index("-filter_complex") + 1]
+
+
 def test_media_fetcher_filters_licenses_and_caches(monkeypatch, tmp_path):
     class _Resp:
         def __init__(self, code, data=None, content=b""):
