@@ -25,38 +25,68 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
-      job_id: "${{ steps.init_job.outputs.job_id }}"
+      job_id: "${{ steps.init_job.outputs.job_id || steps.create_job.outputs.job_id }}"
+      skip_render: "${{ steps.init_job.outputs.skip_render }}"
       chunks: "${{ steps.plan.outputs.chunks }}"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng
-          pip install --upgrade -r requirements.txt
-      - uses: actions/cache@v4
-        with:
-          path: .cache/piper
-          key: piper-voices-v1
       - id: init_job
         name: Resolve or create production job ID
         run: |
-          if [ -n "${{ inputs.job_id }}" ]; then
-            echo "job_id=${{ inputs.job_id }}" >> "$GITHUB_OUTPUT"
-          else
-            NEW_ID=$(python -u engine/create_test_job.py --channel "${{ inputs.channel_slug || 'the-quiet-standard' }}" --mode "${{ inputs.mode || 'zero_spend' }}")
-            echo "Created production job_id=$NEW_ID"
-            echo "job_id=$NEW_ID" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Run resumable stages (topic..scenes)
-        run: python -u engine/run_stages.py --job "${{ steps.init_job.outputs.job_id }}" --upto scenes --from "${{ inputs.from_stage }}"
+          FROM_STAGE="${{ inputs.from_stage }}"
+          case "$FROM_STAGE" in
+            stitch|qc|package)
+              if [ -z "${{ inputs.job_id }}" ]; then
+                echo "Error: job_id is required when resuming from $FROM_STAGE" >&2
+                exit 1
+              fi
+              echo "job_id=${{ inputs.job_id }}" >> "$GITHUB_OUTPUT"
+              echo "skip_render=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "skip_render=false" >> "$GITHUB_OUTPUT"
+              if [ -n "${{ inputs.job_id }}" ]; then
+                echo "job_id=${{ inputs.job_id }}" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+          esac
+      - if: steps.init_job.outputs.skip_render != 'true'
+        uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - if: steps.init_job.outputs.skip_render != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng
+          pip install --upgrade -r requirements.txt
+      - if: steps.init_job.outputs.skip_render != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: piper-voices-v1
+      - id: create_job
+        if: steps.init_job.outputs.skip_render != 'true' && inputs.job_id == ''
+        name: Auto-create production job ID
+        run: |
+          NEW_ID=$(python -u engine/create_test_job.py --channel "${{ inputs.channel_slug || 'the-quiet-standard' }}" --mode "${{ inputs.mode || 'zero_spend' }}")
+          echo "Created production job_id=$NEW_ID"
+          echo "job_id=$NEW_ID" >> "$GITHUB_OUTPUT"
+      - if: steps.init_job.outputs.skip_render != 'true'
+        name: Run resumable stages (topic..scenes)
+        run: |
+          JOB_ID="${{ inputs.job_id || steps.create_job.outputs.job_id }}"
+          python -u engine/run_stages.py --job "$JOB_ID" --upto scenes --from "${{ inputs.from_stage }}"
       - id: plan
         run: |
-          MATRIX=$(python -u engine/render_planner_cli.py --job "${{ steps.init_job.outputs.job_id }}")
-          echo "chunks=$MATRIX" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.init_job.outputs.skip_render }}" = "true" ]; then
+            echo "chunks=[]" >> "$GITHUB_OUTPUT"
+          else
+            JOB_ID="${{ inputs.job_id || steps.create_job.outputs.job_id }}"
+            MATRIX=$(python -u engine/render_planner_cli.py --job "$JOB_ID")
+            echo "chunks=$MATRIX" >> "$GITHUB_OUTPUT"
+          fi
   render:
     needs: prepare
+    if: needs.prepare.outputs.skip_render != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -82,7 +112,8 @@ jobs:
             --codec=h264 --crf=20 --concurrency=4 --muted
       - run: python -u engine/upload_chunk.py --job "${{ needs.prepare.outputs.job_id }}" --chunk "${{ matrix.chunk.chunk }}" --file "out/chunk_${{ matrix.chunk.chunk }}.mp4"
   finish:                       # stitch -> loudnorm -> QC -> package -> finalize
-    needs: render
+    needs: [prepare, render]
+    if: always() && needs.prepare.result == 'success' && (needs.render.result == 'success' || needs.render.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -94,7 +125,12 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends ffmpeg
           pip install --upgrade -r requirements.txt
       - name: Stitch (concat copy), mix narration+music+SFX (-14 LUFS), QC, and Package
-        run: python -u engine/run_stages.py --job "${{ needs.prepare.outputs.job_id }}" --from stitch --upto package
+        run: |
+          FINISH_FROM="stitch"
+          case "${{ inputs.from_stage }}" in
+            stitch|qc|package) FINISH_FROM="${{ inputs.from_stage }}" ;;
+          esac
+          python -u engine/run_stages.py --job "${{ needs.prepare.outputs.job_id }}" --from "$FINISH_FROM" --upto package
       - name: Finalize job (cleanup chunks, mark ready/alert, print summary)
         if: always()
         run: python -u engine/finalize.py --job "${{ needs.prepare.outputs.job_id }}" --status "${{ job.status }}"

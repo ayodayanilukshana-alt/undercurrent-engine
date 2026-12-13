@@ -380,5 +380,8 @@ def test_produce_workflow_yaml_and_stage_registry():
     wf = yaml.safe_load(Path(".github/workflows/produce.yml").read_text(encoding="utf-8"))
     assert "prepare" in wf["jobs"] and "render" in wf["jobs"] and "finish" in wf["jobs"]
     assert wf["env"]["PYTHONUNBUFFERED"] == "1"
+    assert wf["jobs"]["finish"]["needs"] == ["prepare", "render"]
+    assert "skip_render" in wf["jobs"]["prepare"]["outputs"]
+    assert wf["jobs"]["render"]["if"] == "needs.prepare.outputs.skip_render != 'true'"
     for stage in ("topic", "research", "verify", "script", "tts", "scenes", "stitch", "qc", "package"):
         assert stage in run_stages.STAGE_REGISTRY
