@@ -250,9 +250,9 @@ def test_relay_discovery_cheapest_fallback_and_gemini_overflow(monkeypatch):
 
 
 def test_router_exclude_models_differs_verifier():
-    chain = LLMRouter("zero_spend").chain("claim_verification", exclude_models={"vendor/nemotron-3-ultra"})
-    assert "nemotron-3-ultra" not in chain
-    assert chain[0] == "qwen3.7-max"
+    chain = LLMRouter("zero_spend").chain("claim_verification", exclude_models={"vendor/mimo-v2.6-pro"})
+    assert "mimo-v2.6-pro" not in chain
+    assert chain[0] == "deepseek-v4.1-flash"
 
 
 # --- Stage-level & end-to-end tests ---
@@ -340,14 +340,14 @@ def test_zero_spend_chains_only_confirmed_live_models():
         "nemotron-3-ultra",
         "nemotron-3.5-super-vl",
         "qwen3.7-plus",
-        "qwen3.7-max",
-        "qwen3.8-max",
         "deepseek-v4-flash",
         "deepseek-v4.1-flash",
         "mimo-v2.6-pro",
     }
     for task, (z_chain, _q_chain) in CHAINS.items():
-        assert "hy4flash" not in z_chain
+        for removed in ("hy4flash", "qwen3.7-max", "qwen3.8-max"):
+            assert removed not in z_chain
+        assert z_chain[0] != "nemotron-3-ultra", f"{task} puts slow nemotron-3-ultra first"
         assert set(z_chain) <= confirmed_live, f"{task} zero_spend has unconfirmed model: {z_chain}"
 
 
@@ -510,7 +510,7 @@ def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
             return json.dumps({"claims": _sample_claims(45)})
         if "skeptical fact-checker" in prompt:
             # Verify builder model was excluded!
-            assert model != "nemotron-3-ultra"
+            assert model != "deepseek-v4-flash"
             # Return verdicts matching all claim ids present in the payload
             payload_str = prompt.split("CLAIMS+SOURCES:", 1)[1].split("OUTPUT JSON", 1)[0].strip()
             batch_claims = json.loads(payload_str)

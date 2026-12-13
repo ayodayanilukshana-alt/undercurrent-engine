@@ -35,6 +35,7 @@ export const ASSET_KIT_IDS = [
   "radar",
   "stamp",
   "hourglass",
+  "lever",
 ] as const;
 
 export type AssetKitId = (typeof ASSET_KIT_IDS)[number];
@@ -360,6 +361,15 @@ export const SvgAsset: React.FC<{
             <rect x="22" y="64" width="76" height="20" fill={fill1} stroke={a1} strokeDasharray={dash} strokeDashoffset={dashOffset} />
             <path d="M48 64 V42 C48 26 72 26 72 42 V64" fill={fill2} />
             <line x1="18" y1="94" x2="102" y2="94" />
+          </>
+        );
+      case "lever":
+        return (
+          <>
+            <polygon points="46,96 60,64 74,96" fill={fill1} stroke={a1} />
+            <line x1="14" y1="74" x2="106" y2="52" stroke={ink} strokeWidth={sw * 1.4} strokeDasharray={dash} strokeDashoffset={dashOffset} />
+            <rect x="16" y="48" width="22" height="22" fill={fill2} stroke={a2} />
+            <circle cx="96" cy="40" r="8" fill={fill1} stroke={a1} />
           </>
         );
       case "hourglass":

@@ -40,17 +40,17 @@ RATIO = {
 MAX_ZERO_RATIO = 0.3
 
 CHAINS = {  # task -> (zero_spend chain, quality chain)
-    "topic_discovery":    (["deepseek-v4-flash", "qwen3.7-plus", "mimo-v2.5"], ["qwen3.7-max", "deepseek-v4-pro", "claude-sonnet-5"]),
-    "claim_extraction":   (["nemotron-3-ultra", "deepseek-v4-flash", "mimo-v2.5"], ["deepseek-v4-pro", "claude-haiku-4-5"]),
-    "claim_verification": (["nemotron-3-ultra", "qwen3.7-max", "mimo-v2.6-pro"], ["claude-sonnet-5", "deepseek-v4-pro"]),
-    "script_outline":     (["qwen3.7-max", "deepseek-v4.1-flash", "mimo-v2.6-pro"], ["claude-sonnet-5", "qwen3.7-max"]),
-    "script_draft":       (["deepseek-v4.1-flash", "mimo-v2.6-pro", "qwen3.7-max"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
-    "scene_json":         (["deepseek-v4.1-flash", "mimo-v2.6-pro", "qwen3.7-max"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "topic_discovery":    (["deepseek-v4-flash", "mimo-v2.5", "qwen3.7-plus"], ["deepseek-v4-pro", "claude-sonnet-5", "mimo-v2.6-pro"]),
+    "claim_extraction":   (["deepseek-v4-flash", "mimo-v2.5", "nemotron-3-ultra"], ["deepseek-v4-pro", "claude-haiku-4-5"]),
+    "claim_verification": (["mimo-v2.6-pro", "deepseek-v4.1-flash", "nemotron-3-ultra"], ["claude-sonnet-5", "deepseek-v4-pro"]),
+    "script_outline":     (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash"], ["claude-sonnet-5", "deepseek-v4.1-flash"]),
+    "script_draft":       (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "scene_json":         (["deepseek-v4.1-flash", "mimo-v2.6-pro", "deepseek-v4-flash"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
     "style_dna_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
     "visual_qc_vision":   (["nemotron-3.5-super-vl"], ["nemotron-3.5-super-vl", "gemini-3.8-flash"]),
-    "seo_packaging":      (["mimo-v2.5", "qwen3.7-plus", "deepseek-v4-flash"], ["qwen3.7-max", "claude-sonnet-5"]),
-    "translation":        (["qwen3.7-max", "deepseek-v4.1-flash", "mimo-v2.6-pro"], ["claude-sonnet-5", "qwen3.7-max"]),
-    "code_repair":        (["deepseek-v4.1-flash", "mimo-v2.6-pro", "qwen3.8-max"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
+    "seo_packaging":      (["mimo-v2.5", "deepseek-v4-flash", "qwen3.7-plus"], ["mimo-v2.6-pro", "claude-sonnet-5"]),
+    "translation":        (["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.5"], ["claude-sonnet-5", "deepseek-v4.1-flash"]),
+    "code_repair":        (["deepseek-v4.1-flash", "mimo-v2.6-pro"], ["claude-sonnet-5", "claude-sonnet-4-6"]),
 }
 
 TASK_MAX_TOKENS = {
