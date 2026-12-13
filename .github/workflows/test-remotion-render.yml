@@ -39,8 +39,18 @@ jobs:
       - name: Render 4-world LongForm showcase and mux audio (-14 LUFS)
         run: |
           mkdir -p out
-          FRAMES_END=$(python3 -c 'import json; s=json.load(open("remotion/test/sample_props.json"))["scenes_data"]["scenes"]; print(max(1, round(s[-1]["end_s"]*24)-1))')
-          VID_SECS=$(python3 -c 'import json; s=json.load(open("remotion/test/sample_props.json"))["scenes_data"]["scenes"]; print(f"{s[-1][\"end_s\"]:.3f}")')
+          FRAMES_END=$(python3 - <<'EOF'
+          import json
+          scenes = json.load(open("remotion/test/sample_props.json", encoding="utf-8"))["scenes_data"]["scenes"]
+          print(max(1, round(scenes[-1]["end_s"] * 24) - 1))
+          EOF
+          )
+          VID_SECS=$(python3 - <<'EOF'
+          import json
+          scenes = json.load(open("remotion/test/sample_props.json", encoding="utf-8"))["scenes_data"]["scenes"]
+          print(f"{scenes[-1]['end_s']:.3f}")
+          EOF
+          )
           START_TS=$(date +%s.%N)
           cd remotion && npx remotion render src/index.ts LongForm "../out/video_only.mp4" \
             --props=test/sample_props.json --frames=0-${FRAMES_END} \
