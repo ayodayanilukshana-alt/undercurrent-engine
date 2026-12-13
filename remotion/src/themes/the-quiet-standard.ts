@@ -2,11 +2,11 @@ import type { StyleDNA } from "../types";
 
 export const theQuietStandardDna: StyleDNA = {
   palette: {
-    bg: "#F6F2E9",
+    bg: "#EAE2D0",
     ink: "#16243B",
     accent1: "#D97706",
     accent2: "#335C67",
-    muted: "#6E6A61",
+    muted: "#57534E",
   },
   typography: {
     display: "Playfair Display",
@@ -34,4 +34,5 @@ export const theQuietStandardDna: StyleDNA = {
   },
   map_style: "none",
   camera: "slow-push",
+  world: "vintage_collage",
 };

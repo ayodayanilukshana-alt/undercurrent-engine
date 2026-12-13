@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { CardFrame, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
+import { FramedMedia } from "./FramedMedia";
 import { SmartText } from "./SmartText";
 
 export interface TimelineEvent {
@@ -13,12 +14,14 @@ export interface TimelineProps {
   title?: string;
   events?: TimelineEvent[];
   highlight?: number;
+  imageUrl?: string;
 }
 
 export const Timeline: React.FC<TimelineProps> = ({
   title = "",
   events = [],
   highlight,
+  imageUrl,
 }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
@@ -32,26 +35,27 @@ export const Timeline: React.FC<TimelineProps> = ({
   });
 
   return (
-    <AbsoluteFill
-      style={{
-        padding: theme.margin,
-        justifyContent: "center",
-      }}
-    >
-      {title && (
-        <div style={{ fontSize: 58, fontWeight: 800, color: theme.colors.ink, marginBottom: 56 }}>
-          <SmartText text={title} isDisplay />
-        </div>
-      )}
+    <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 36, marginBottom: 42 }}>
+        {title && (
+          <div style={{ fontSize: 58, fontWeight: 800, color: theme.colors.ink, flex: 1 }}>
+            <SmartText text={title} isDisplay />
+          </div>
+        )}
+        {imageUrl && (
+          <div style={{ width: 320, flexShrink: 0 }}>
+            <FramedMedia imageUrl={imageUrl} height={190} />
+          </div>
+        )}
+      </div>
 
-      <div style={{ position: "relative", width: "100%", paddingTop: 40, paddingBottom: 40 }}>
-        {/* Horizontal axis track */}
+      <div style={{ position: "relative", width: "100%", paddingTop: 32, paddingBottom: 32 }}>
         <div
           style={{
             position: "relative",
             width: "100%",
             height: Math.max(6, theme.stroke * 2),
-            backgroundColor: hexWithAlpha(theme.colors.ink, 0.16),
+            backgroundColor: hexWithAlpha(theme.colors.ink, 0.2),
             borderRadius: theme.radius,
             marginBottom: 48,
           }}
@@ -66,7 +70,6 @@ export const Timeline: React.FC<TimelineProps> = ({
           />
         </div>
 
-        {/* Milestone cards */}
         <div
           style={{
             display: "grid",
@@ -98,6 +101,7 @@ export const Timeline: React.FC<TimelineProps> = ({
                 />
                 <CardFrame
                   accentBar={isActive}
+                  tiltDeg={theme.world === "vintage_collage" ? (i % 2 === 0 ? -0.7 : 0.7) : 0}
                   style={{
                     padding: "28px 26px",
                     minHeight: 230,
@@ -110,13 +114,13 @@ export const Timeline: React.FC<TimelineProps> = ({
                     style={{
                       fontFamily: theme.fonts.mono,
                       fontSize: 44,
-                      fontWeight: 700,
-                      color: isActive ? theme.colors.accent1 : theme.colors.accent2,
+                      fontWeight: 800,
+                      color: isActive ? theme.colors.danger : theme.colors.accent2,
                     }}
                   >
                     {ev.date}
                   </div>
-                  <div style={{ fontSize: 40, fontWeight: 600, lineHeight: 1.28, color: theme.colors.ink }}>
+                  <div style={{ fontSize: 40, fontWeight: 600, lineHeight: 1.28, color: theme.colors.cardInk }}>
                     <SmartText text={ev.label} />
                   </div>
                 </CardFrame>

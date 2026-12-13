@@ -2,12 +2,14 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { SvgAsset } from "../assets/svgKit";
 import { CardFrame, useTheme } from "../theme";
+import { hexWithAlpha } from "../utils/colorGuard";
+import { type CutoutStyle, FramedMedia } from "./FramedMedia";
 import { SmartText } from "./SmartText";
 
 export interface IllustrationLayer {
   asset: string;
-  x?: number; // percentage 0..100 or px
-  y?: number; // percentage 0..100 or px
+  x?: number;
+  y?: number;
   z?: number;
   scale?: number;
   motion?: "float" | "drift" | "pulse" | "static";
@@ -17,12 +19,22 @@ export interface IllustrationSceneProps {
   title?: string;
   caption?: string;
   layers?: IllustrationLayer[];
+  imageUrl?: string;
+  mediaBadge?: string;
+  cutoutStyle?: CutoutStyle;
+  scanner?: boolean;
+  watermark?: string;
 }
 
 export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
   title = "",
   caption = "",
   layers = [],
+  imageUrl,
+  mediaBadge,
+  cutoutStyle = "auto",
+  scanner = false,
+  watermark,
 }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
@@ -30,6 +42,97 @@ export const IllustrationScene: React.FC<IllustrationSceneProps> = ({
   const draw = interpolate(frame, [0, 22], [0, 1], { extrapolateRight: "clamp", easing: theme.ease });
 
   const sortedLayers = [...layers].sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+
+  if (imageUrl) {
+    return (
+      <AbsoluteFill style={{ padding: theme.margin, justifyContent: "space-between" }}>
+        {/* Giant layered display type behind focal archival plate */}
+        {watermark && (
+          <div
+            style={{
+              position: "absolute",
+              bottom: 130,
+              left: theme.margin,
+              fontFamily: theme.fonts.display,
+              fontSize: 184,
+              fontWeight: 900,
+              color: hexWithAlpha(theme.colors.ink, theme.colors.isDark ? 0.14 : 0.11),
+              pointerEvents: "none",
+              zIndex: 1,
+            }}
+          >
+            {watermark}
+          </div>
+        )}
+
+        {title && (
+          <div style={{ fontSize: 56, fontWeight: 800, color: theme.colors.ink, zIndex: 4 }}>
+            <SmartText text={title} isDisplay />
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: sortedLayers.length > 0 ? "1.2fr 0.8fr" : "1fr",
+            gap: 44,
+            alignItems: "center",
+            flex: 1,
+            position: "relative",
+            zIndex: 3,
+          }}
+        >
+          <FramedMedia
+            imageUrl={imageUrl}
+            badge={mediaBadge}
+            height={580}
+            cutoutStyle={cutoutStyle}
+            scanner={scanner}
+          />
+
+          {sortedLayers.length > 0 && (
+            <CardFrame
+              style={{
+                height: 520,
+                position: "relative",
+                overflow: "hidden",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              {sortedLayers.map((layer, idx) => {
+                const sp = spring({ frame: Math.max(0, frame - idx * 4), fps, config: { damping: 14, stiffness: 190 } });
+                const dy = layer.motion === "float" ? Math.sin(frame * 0.08 + idx) * 10 : 0;
+                const dx = layer.motion === "drift" ? Math.sin(frame * 0.05 + idx) * 14 : 0;
+                const xPct = sortedLayers.length === 1 ? 50 : 28 + (idx % 2) * 44;
+                const yPct = sortedLayers.length <= 2 ? 50 : 30 + Math.floor(idx / 2) * 40;
+                return (
+                  <div
+                    key={`${layer.asset}-${idx}`}
+                    style={{
+                      position: "absolute",
+                      left: `${xPct}%`,
+                      top: `${yPct}%`,
+                      transform: `translate(-50%, -50%) translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${(sp * (layer.scale ?? 0.9)).toFixed(3)})`,
+                    }}
+                  >
+                    <SvgAsset asset={layer.asset} theme={theme} size={200} draw={draw} />
+                  </div>
+                );
+              })}
+            </CardFrame>
+          )}
+        </div>
+
+        {caption && (
+          <div style={{ fontSize: 44, fontWeight: 700, color: theme.colors.ink, textAlign: "center", zIndex: 4 }}>
+            <SmartText text={caption} />
+          </div>
+        )}
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={{ padding: theme.margin, justifyContent: "space-between" }}>

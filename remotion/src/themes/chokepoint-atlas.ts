@@ -2,11 +2,11 @@ import type { StyleDNA } from "../types";
 
 export const chokepointAtlasDna: StyleDNA = {
   palette: {
-    bg: "#0E1726",
-    ink: "#EFE7D6",
+    bg: "#070B14",
+    ink: "#F8FAFC",
     accent1: "#F9735B",
     accent2: "#38BDF8",
-    muted: "#7C8EA6",
+    muted: "#94A3B8",
   },
   typography: {
     display: "Space Grotesk",
@@ -34,4 +34,5 @@ export const chokepointAtlasDna: StyleDNA = {
   },
   map_style: "topographic",
   camera: "pan-drift",
+  world: "dark_tactical_ui",
 };

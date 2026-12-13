@@ -2,11 +2,11 @@ import type { StyleDNA } from "../types";
 
 export const nopenenaLowaDna: StyleDNA = {
   palette: {
-    bg: "#2A1E17",
+    bg: "#15100D",
     ink: "#F7EEDB",
     accent1: "#E0A43B",
     accent2: "#7FB085",
-    muted: "#A89682",
+    muted: "#B8A896",
   },
   typography: {
     display: "Noto Sans Sinhala",
@@ -34,4 +34,5 @@ export const nopenenaLowaDna: StyleDNA = {
   },
   map_style: "flat-political",
   camera: "parallax",
+  world: "editorial_luxury",
 };

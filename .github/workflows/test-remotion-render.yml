@@ -2,60 +2,74 @@ name: test-remotion-render
 on:
   workflow_dispatch:
 concurrency: {group: test-remotion-render, cancel-in-progress: false}
+env:
+  PYTHONUNBUFFERED: "1"
 jobs:
   render-showcase:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: remotion/package-lock.json
-      - name: Install FFmpeg, Chromium libs, and Remotion dependencies
+      - name: Install Python deps, FFmpeg, Chromium libs, and Remotion packages
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+          pip install -r requirements.txt
           cd remotion && npm ci
+      - name: Fetch Wikimedia archival media, build voice+music+SFX mix, and sync props
+        run: python -u engine/build_showcase.py
       - name: Typecheck Remotion project
         run: cd remotion && npx tsc --noEmit
-      - name: Render 30s (720f) LongForm showcase and measure RENDER_RATIO
+      - name: Render 4-world LongForm showcase and mux audio (-14 LUFS)
         run: |
           mkdir -p out
+          FRAMES_END=$(python3 -c 'import json; s=json.load(open("remotion/test/sample_props.json"))["scenes_data"]["scenes"]; print(max(1, round(s[-1]["end_s"]*24)-1))')
+          VID_SECS=$(python3 -c 'import json; s=json.load(open("remotion/test/sample_props.json"))["scenes_data"]["scenes"]; print(f"{s[-1][\"end_s\"]:.3f}")')
           START_TS=$(date +%s.%N)
-          cd remotion && npx remotion render src/index.ts LongForm "../out/test_showcase.mp4" \
-            --props=test/sample_props.json --frames=0-719 \
+          cd remotion && npx remotion render src/index.ts LongForm "../out/video_only.mp4" \
+            --props=test/sample_props.json --frames=0-${FRAMES_END} \
             --codec=h264 --crf=20 --concurrency=4 --muted
           END_TS=$(date +%s.%N)
+          cd ..
+          ffmpeg -nostdin -y -i out/video_only.mp4 -i out/showcase_mix.wav \
+            -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart out/test_showcase.mp4
           python3 - <<PY
-          start, end = float("$START_TS"), float("$END_TS")
+          start, end, vid_s = float("$START_TS"), float("$END_TS"), float("$VID_SECS")
           elapsed = end - start
-          ratio = elapsed / 30.0
-          print(f"Render elapsed: {elapsed:.2f}s for 30.0s video -> RENDER_RATIO={ratio:.3f}")
+          ratio = elapsed / max(1.0, vid_s)
+          print(f"Render elapsed: {elapsed:.2f}s for {vid_s:.2f}s video -> RENDER_RATIO={ratio:.3f}")
           PY
-      - name: Verify MP4 stream with ffprobe (1920x1080, 24fps, h264)
+      - name: Verify MP4 video and audio streams with ffprobe
         run: |
-          ffprobe -v error -select_streams v:0 \
-            -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames \
-            -show_entries format=duration,size \
-            -of default=noprint_wrappers=1 out/test_showcase.mp4
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels \
+            -show_entries format=duration,size -of default=noprint_wrappers=1 out/test_showcase.mp4
           python3 - <<'PY'
           import json, subprocess
           out = subprocess.check_output([
-              "ffprobe", "-v", "error", "-select_streams", "v:0",
-              "-show_entries", "stream=codec_name,width,height,r_frame_rate",
+              "ffprobe", "-v", "error",
+              "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate",
               "-show_entries", "format=duration",
               "-of", "json", "out/test_showcase.mp4"
           ], text=True)
           info = json.loads(out)
-          stream = info["streams"][0]
-          assert stream["codec_name"] == "h264", stream
-          assert stream["width"] == 1920 and stream["height"] == 1080, stream
-          assert stream["r_frame_rate"] in ("24/1", "24"), stream
+          v = next(s for s in info["streams"] if s["codec_type"] == "video")
+          a = next(s for s in info["streams"] if s["codec_type"] == "audio")
+          assert v["codec_name"] == "h264", v
+          assert v["width"] == 1920 and v["height"] == 1080, v
+          assert v["r_frame_rate"] in ("24/1", "24"), v
+          assert a["codec_name"] == "aac", a
           dur = float(info["format"]["duration"])
-          assert 29.5 <= dur <= 30.5, dur
-          print(f"ffprobe OK: {stream['codec_name']} {stream['width']}x{stream['height']} @ {stream['r_frame_rate']} ({dur:.2f}s)")
+          assert dur >= 20.0, dur
+          print(f"ffprobe OK: video={v['codec_name']} {v['width']}x{v['height']}@{v['r_frame_rate']} + audio={a['codec_name']} ({dur:.2f}s)")
           PY
       - name: Upload test_showcase.mp4 artifact
         uses: actions/upload-artifact@v4

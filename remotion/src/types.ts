@@ -4,6 +4,7 @@ export type EasingKind = "easeInOutCubic" | "easeOutExpo" | "spring" | "linear";
 export type CardKind = "sticky-note" | "ledger" | "poster" | "plain";
 export type MapStyleKind = "none" | "flat-political" | "topographic" | "blueprint" | "night";
 export type CameraKind = "static" | "slow-push" | "pan-drift" | "parallax";
+export type VisualWorldKind = "gallery_spotlight" | "vintage_collage" | "dark_tactical_ui" | "editorial_luxury";
 
 export interface StyleDNA {
   palette: {
@@ -39,6 +40,7 @@ export interface StyleDNA {
   };
   map_style: MapStyleKind;
   camera: CameraKind;
+  world?: VisualWorldKind;
 }
 
 export type ComponentName =

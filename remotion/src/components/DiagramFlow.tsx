@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { CardFrame, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
+import { FramedMedia } from "./FramedMedia";
 import { SmartText } from "./SmartText";
 
 export interface DiagramNode {
@@ -21,6 +22,7 @@ export interface DiagramFlowProps {
   nodes?: (string | DiagramNode)[];
   edges?: DiagramEdge[];
   revealOrder?: string[];
+  imageUrl?: string;
 }
 
 export const DiagramFlow: React.FC<DiagramFlowProps> = ({
@@ -28,6 +30,7 @@ export const DiagramFlow: React.FC<DiagramFlowProps> = ({
   nodes = [],
   edges = [],
   revealOrder = [],
+  imageUrl,
 }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
@@ -45,11 +48,18 @@ export const DiagramFlow: React.FC<DiagramFlowProps> = ({
 
   return (
     <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center" }}>
-      {title && (
-        <div style={{ fontSize: 56, fontWeight: 800, color: theme.colors.ink, marginBottom: 48 }}>
-          <SmartText text={title} isDisplay />
-        </div>
-      )}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 36, marginBottom: 42 }}>
+        {title && (
+          <div style={{ fontSize: 56, fontWeight: 800, color: theme.colors.ink, flex: 1 }}>
+            <SmartText text={title} isDisplay />
+          </div>
+        )}
+        {imageUrl && (
+          <div style={{ width: 320, flexShrink: 0 }}>
+            <FramedMedia imageUrl={imageUrl} height={190} />
+          </div>
+        )}
+      </div>
 
       <div
         style={{
@@ -86,16 +96,16 @@ export const DiagramFlow: React.FC<DiagramFlowProps> = ({
                     fontFamily: theme.fonts.mono,
                     fontSize: 40,
                     fontWeight: 700,
-                    color: i === count - 1 ? theme.colors.accent1 : theme.colors.accent2,
+                    color: i === count - 1 ? theme.colors.danger : theme.colors.accent2,
                   }}
                 >
                   {String(i + 1).padStart(2, "0")}
                 </div>
-                <div style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.22, color: theme.colors.ink }}>
+                <div style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.22, color: theme.colors.cardInk }}>
                   <SmartText text={node.label} />
                 </div>
                 {node.subtitle && (
-                  <div style={{ fontSize: 40, fontWeight: 500, color: theme.colors.muted, lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 40, fontWeight: 500, color: theme.colors.cardMuted, lineHeight: 1.25 }}>
                     <SmartText text={node.subtitle} />
                   </div>
                 )}
@@ -125,9 +135,9 @@ export const DiagramFlow: React.FC<DiagramFlowProps> = ({
               style={{
                 fontFamily: theme.fonts.mono,
                 fontSize: 40,
-                color: hexWithAlpha(theme.colors.ink, 0.85),
-                backgroundColor: theme.colors.cardBg,
-                border: `2px solid ${theme.colors.cardBorder}`,
+                color: theme.colors.cardInk,
+                backgroundColor: theme.colors.cardSurface,
+                border: `2px solid ${hexWithAlpha(theme.colors.cardInk, 0.25)}`,
                 padding: "10px 22px",
                 borderRadius: theme.radius,
               }}

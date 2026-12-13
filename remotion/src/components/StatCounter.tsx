@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { CardFrame, useTheme } from "../theme";
 import { hexWithAlpha } from "../utils/colorGuard";
+import { type CutoutStyle, FramedMedia, RedMarkerOval } from "./FramedMedia";
 import { SmartText } from "./SmartText";
 
 export interface StatCounterProps {
@@ -13,6 +14,9 @@ export interface StatCounterProps {
   comparison?: string;
   decimals?: number;
   claim_id?: string;
+  imageUrl?: string;
+  cutoutStyle?: CutoutStyle;
+  redCircle?: boolean;
 }
 
 export const StatCounter: React.FC<StatCounterProps> = ({
@@ -24,6 +28,9 @@ export const StatCounter: React.FC<StatCounterProps> = ({
   comparison = "",
   decimals,
   claim_id,
+  imageUrl,
+  cutoutStyle = "auto",
+  redCircle = false,
 }) => {
   const theme = useTheme();
   const frame = useCurrentFrame();
@@ -44,79 +51,91 @@ export const StatCounter: React.FC<StatCounterProps> = ({
     maximumFractionDigits: inferredDecimals,
   });
 
-  return (
-    <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center", alignItems: "center" }}>
-      <CardFrame
-        accentBar
-        style={{
-          width: "100%",
-          padding: "72px 80px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 28,
-          transform: `scale(${interpolate(sp, [0, 1], [0.95, 1])})`,
-          opacity: interpolate(sp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
-        }}
-      >
-        {label && (
-          <div style={{ fontSize: 48, fontWeight: 700, color: theme.colors.muted }}>
-            <SmartText text={label} />
+  const numberNode = (
+    <div
+      style={{
+        fontFamily: theme.fonts.mono,
+        fontSize: imageUrl ? 128 : 156,
+        fontWeight: 700,
+        lineHeight: 1.0,
+        color: theme.colors.isDark || theme.world === "gallery_spotlight" || theme.world === "dark_tactical_ui" || theme.world === "editorial_luxury" ? theme.colors.accent1 : theme.colors.danger,
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {formatted}
+    </div>
+  );
+
+  const card = (
+    <CardFrame
+      accentBar
+      style={{
+        width: "100%",
+        padding: imageUrl ? "52px 54px" : "72px 80px",
+        display: "flex",
+        flexDirection: "column",
+        gap: 26,
+        transform: `scale(${interpolate(sp, [0, 1], [0.95, 1])})`,
+        opacity: interpolate(sp, [0, 0.3], [0, 1], { extrapolateRight: "clamp" }),
+      }}
+    >
+      {label && (
+        <div style={{ fontSize: 46, fontWeight: 700, color: theme.colors.cardMuted }}>
+          <SmartText text={label} />
+        </div>
+      )}
+
+      <div style={{ display: "flex", alignItems: "baseline", gap: 24, flexWrap: "wrap" }}>
+        {redCircle ? <RedMarkerOval>{numberNode}</RedMarkerOval> : numberNode}
+        {unit && (
+          <div style={{ fontFamily: theme.fonts.display, fontSize: imageUrl ? 52 : 64, fontWeight: 700, color: theme.colors.cardInk }}>
+            <SmartText text={unit} isDisplay />
           </div>
         )}
+      </div>
 
-        <div style={{ display: "flex", alignItems: "baseline", gap: 28, flexWrap: "wrap" }}>
-          <div
-            style={{
-              fontFamily: theme.fonts.mono,
-              fontSize: 156,
-              fontWeight: 700,
-              lineHeight: 1.0,
-              color: theme.colors.accent1,
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {formatted}
-          </div>
-          {unit && (
-            <div style={{ fontFamily: theme.fonts.display, fontSize: 64, fontWeight: 700, color: theme.colors.ink }}>
-              <SmartText text={unit} isDisplay />
+      {(comparison || claim_id) && (
+        <div
+          style={{
+            marginTop: 10,
+            paddingTop: 22,
+            borderTop: `2px solid ${hexWithAlpha(theme.colors.cardInk, 0.16)}`,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 24,
+            flexWrap: "wrap",
+          }}
+        >
+          {comparison && (
+            <div style={{ fontSize: 42, fontWeight: 600, color: theme.colors.cardInk }}>
+              <SmartText text={comparison} />
+            </div>
+          )}
+          {claim_id && (
+            <div style={{ fontFamily: theme.fonts.mono, fontSize: 40, fontWeight: 700, color: theme.colors.accent2 }}>
+              [{claim_id}]
             </div>
           )}
         </div>
+      )}
+    </CardFrame>
+  );
 
-        {(comparison || claim_id) && (
-          <div
-            style={{
-              marginTop: 12,
-              paddingTop: 24,
-              borderTop: `2px solid ${hexWithAlpha(theme.colors.ink, 0.16)}`,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 24,
-              flexWrap: "wrap",
-            }}
-          >
-            {comparison && (
-              <div style={{ fontSize: 42, fontWeight: 600, color: theme.colors.ink }}>
-                <SmartText text={comparison} />
-              </div>
-            )}
-            {claim_id && (
-              <div
-                style={{
-                  fontFamily: theme.fonts.mono,
-                  fontSize: 40,
-                  fontWeight: 700,
-                  color: theme.colors.accent2,
-                }}
-              >
-                [{claim_id}]
-              </div>
-            )}
-          </div>
-        )}
-      </CardFrame>
+  if (imageUrl) {
+    return (
+      <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1.12fr 0.88fr", gap: 48, alignItems: "center" }}>
+          {card}
+          <FramedMedia imageUrl={imageUrl} height={600} cutoutStyle={cutoutStyle} />
+        </div>
+      </AbsoluteFill>
+    );
+  }
+
+  return (
+    <AbsoluteFill style={{ padding: theme.margin, justifyContent: "center", alignItems: "center" }}>
+      {card}
     </AbsoluteFill>
   );
 };

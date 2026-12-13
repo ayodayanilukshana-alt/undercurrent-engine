@@ -3,3 +3,4 @@ jsonschema
 pytest
 requests
 edge-tts>=6.1.12
+numpy

@@ -9,4 +9,5 @@
   "layout":{"type":"object","required":["card","safe_margin_px"],"properties":{"card":{"enum":["sticky-note","ledger","poster","plain"]},"safe_margin_px":{"type":"integer"}}},
   "pacing":{"type":"object","required":["avg_scene_s","pattern_interrupt_every_s"],"properties":{"avg_scene_s":{"type":"number","minimum":3,"maximum":14},"pattern_interrupt_every_s":{"type":"number","minimum":20,"maximum":90}}},
   "map_style":{"enum":["none","flat-political","topographic","blueprint","night"]},
-  "camera":{"enum":["static","slow-push","pan-drift","parallax"]}}}
+  "camera":{"enum":["static","slow-push","pan-drift","parallax"]},
+  "world":{"enum":["gallery_spotlight","vintage_collage","dark_tactical_ui","editorial_luxury"]}}}

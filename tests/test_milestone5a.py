@@ -7,6 +7,8 @@ import jsonschema
 
 sys.path.insert(0, "engine")
 
+import audio_sfx
+import media_fetcher
 import style_distance
 
 
@@ -95,3 +97,80 @@ def test_remotion_components_static_guardrails():
         for m in re.finditer(r"fontSize\s*:\s*(\d+)", txt):
             size = int(m.group(1))
             assert size >= 40, f"{f.name} has fontSize {size} < 40"
+
+
+def test_showcase_covers_all_4_visual_worlds():
+    props = json.loads(Path("remotion/test/sample_props.json").read_text(encoding="utf-8"))
+    worlds = {sc["props"].get("worldOverride") for sc in props["scenes_data"]["scenes"]}
+    assert worlds == {"gallery_spotlight", "vintage_collage", "dark_tactical_ui", "editorial_luxury"}
+
+
+def test_audio_sfx_procedural_pack_and_cues(tmp_path):
+    sfx_paths = audio_sfx.synthesize_sfx_pack(tmp_path / "sfx")
+    assert set(sfx_paths.keys()) == set(audio_sfx.SFX_NAMES)
+    for p in sfx_paths.values():
+        assert p.is_file() and p.stat().st_size > 1000
+
+    bed = audio_sfx.synthesize_music_bed(4.0, tmp_path / "bed.wav")
+    assert bed.is_file() and bed.stat().st_size > 100000
+
+    props = json.loads(Path("remotion/test/sample_props.json").read_text(encoding="utf-8"))
+    events = audio_sfx.plan_sfx_events(props["scenes_data"])
+    assert len(events) >= 11
+    sfx_track = audio_sfx.build_sfx_track(30.0, events, tmp_path / "sfx2", tmp_path / "sfx_mix.wav")
+    assert sfx_track.is_file() and sfx_track.stat().st_size > 100000
+
+
+def test_media_fetcher_filters_licenses_and_caches(monkeypatch, tmp_path):
+    class _Resp:
+        def __init__(self, code, data=None, content=b""):
+            self.status_code = code
+            self._data = data
+            self.content = content
+
+        def json(self):
+            return self._data
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        if "commons.wikimedia.org" in url:
+            return _Resp(
+                200,
+                {
+                    "query": {
+                        "pages": {
+                            "1": {
+                                "index": 0,
+                                "title": "File:NonCommercial.jpg",
+                                "imageinfo": [{
+                                    "mime": "image/jpeg",
+                                    "width": 1200,
+                                    "height": 800,
+                                    "url": "https://upload.wikimedia.org/nc.jpg",
+                                    "extmetadata": {"LicenseShortName": {"value": "CC BY-NC 4.0"}},
+                                }],
+                            },
+                            "2": {
+                                "index": 1,
+                                "title": "File:DIN476.jpg",
+                                "imageinfo": [{
+                                    "mime": "image/jpeg",
+                                    "width": 1200,
+                                    "height": 800,
+                                    "thumburl": "https://upload.wikimedia.org/din476.jpg",
+                                    "descriptionurl": "https://commons.wikimedia.org/wiki/File:DIN476.jpg",
+                                    "extmetadata": {"LicenseShortName": {"value": "Public domain"}, "Artist": {"value": "DIN"}},
+                                }],
+                            },
+                        }
+                    }
+                },
+            )
+        return _Resp(200, content=b"\xff\xd8\xff" + b"0" * 3000)
+
+    monkeypatch.setattr(media_fetcher.requests, "get", fake_get)
+    rec = media_fetcher.fetch_image("DIN 476", tmp_path, filename="din476.jpg")
+    assert rec is not None
+    assert rec["license"] == "Public domain"
+    assert (tmp_path / "din476.jpg").is_file()
+    manifest = json.loads((tmp_path / "licenses.json").read_text(encoding="utf-8"))
+    assert "din476.jpg" in manifest
