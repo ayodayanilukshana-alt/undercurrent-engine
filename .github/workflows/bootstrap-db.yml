@@ -1,0 +1,49 @@
+name: bootstrap-db
+on:
+  workflow_dispatch:
+concurrency: {group: bootstrap-db, cancel-in-progress: false}
+env:
+  TURSO_URL: ${{ secrets.TURSO_URL }}
+  TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
+  MEDIA_REPO: ${{ vars.MEDIA_REPO }}
+  MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Initialize Turso schema idempotently
+        run: python engine/init_db.py
+      - name: Import 15 channels and assert enabled=0
+        run: python engine/import_channels.py db/channels.seed.json --assert-all-disabled
+      - name: Storage smoke test (upload, signed URL, download, cleanup)
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import sys
+          import tempfile
+          sys.path.insert(0, "engine")
+          import storage
+
+          tag = "smoke-test"
+          filename = "smoke.txt"
+          payload = "undercurrent-storage-smoke-ok\n"
+          with tempfile.TemporaryDirectory() as tmp:
+              src = Path(tmp) / filename
+              dst = Path(tmp) / "downloaded.txt"
+              src.write_text(payload, encoding="utf-8")
+              try:
+                  meta = storage.put(tag, filename, src)
+                  assert meta["tag"] == tag and meta["filename"] == filename
+                  signed_url = storage.get_signed_url(tag, filename)
+                  assert signed_url.startswith("https://")
+                  storage.download(tag, filename, dst)
+                  assert dst.read_text(encoding="utf-8") == payload
+                  print("storage smoke test OK")
+              finally:
+                  storage.delete_release(tag)
+          PY
