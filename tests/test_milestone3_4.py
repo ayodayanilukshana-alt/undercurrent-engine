@@ -351,6 +351,117 @@ def test_zero_spend_chains_only_confirmed_live_models():
         assert set(z_chain) <= confirmed_live, f"{task} zero_spend has unconfirmed model: {z_chain}"
 
 
+def test_router_logs_validation_reasons_dead_models_and_max_tokens(monkeypatch):
+    from llm_router import extract_json
+
+    # 1. extract_json handles commentary with extra braces around fenced JSON
+    parsed = extract_json('Sure {note}: ```json\n{"a": 1, "b": [2, 3]}\n```\nHope that helps {ok}.')
+    assert parsed == {"a": 1, "b": [2, 3]}
+
+    # 2. Validator tuple and ValueError reasons surface in RouterError
+    r_tuple = LLMRouter("zero_spend", call=lambda m, p: "bad")
+    with pytest.raises(RouterError, match="word_count=980"):
+        r_tuple.run("topic_discovery", "x", validate=lambda out: (False, "word_count=980"))
+
+    r_exc = LLMRouter("zero_spend", call=lambda m, p: "bad")
+    with pytest.raises(RouterError, match="missing_claim_ids"):
+        r_exc.run("topic_discovery", "x", validate=lambda out: (_ for _ in ()).throw(ValueError("missing_claim_ids=['c99']")))
+
+    # 3. Dead-model cache + max_tokens=12000 fallback to 8192 for script_draft
+    calls = []
+
+    class _Resp:
+        def __init__(self, code, data, text=""):
+            self.status_code = code
+            self._data = data
+            self.text = text or json.dumps(data)
+
+        def json(self):
+            return self._data
+
+    monkeypatch.setattr(
+        "llm_router.requests.get",
+        lambda *a, **kw: _Resp(200, {"data": [{"id": "deepseek-v4.1-flash"}, {"id": "mimo-v2.6-pro"}]}),
+    )
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append((json["model"], json.get("max_tokens")))
+        if json["model"] == "deepseek-v4.1-flash":
+            return _Resp(400, {"error": "Unknown model: deepseek-v4.1-flash"}, text="Unknown model")
+        if json["model"] == "mimo-v2.6-pro" and json.get("max_tokens") == 12000:
+            return _Resp(400, {"error": "max_tokens too large"}, text="max_tokens exceeds limit")
+        return _Resp(200, {"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr("llm_router.requests.post", fake_post)
+    monkeypatch.setenv("RELAY_API_KEY", "rly-secret")
+    router = LLMRouter("zero_spend")
+    res1 = router.run("script_draft", "write script")
+    assert res1["model"] == "mimo-v2.6-pro"
+    assert ("deepseek-v4.1-flash", 12000) in calls
+    assert ("mimo-v2.6-pro", 12000) in calls
+    assert ("mimo-v2.6-pro", 8192) in calls
+
+    # Subsequent call skips dead deepseek-v4.1-flash completely
+    calls.clear()
+    res2 = router.run("script_draft", "write again")
+    assert res2["model"] == "mimo-v2.6-pro"
+    assert all(m != "deepseek-v4.1-flash" for m, _ in calls)
+
+
+def test_script_repair_failure_keeps_validated_draft(tmp_path):
+    db = _setup_db()
+    job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)
+    store = _FakeStorage()
+    (tmp_path / job_id).mkdir(parents=True, exist_ok=True)
+    channel = db.execute("SELECT * FROM channels WHERE slug = ?", ["the-quiet-standard"])[0]
+
+    # Add one >26-word sentence with a comma so deterministic cleanup splits it cleanly
+    sentences = _sample_script_sentences()
+    sentences[0]["text"] = (
+        "In 1841 Joseph Whitworth walked across dozens of British machine shops and found that no two workshops "
+        "could agree on how many threads belonged on a single iron bolt, which stalled repairs nationwide."
+    )
+
+    def stub_call(model, prompt):
+        if "REQUIRED STRUCTURE:" in prompt:
+            return json.dumps({
+                "title_working": "The Screw Thread Standard",
+                "chapters": [
+                    {"n": 1, "name": "Cold Open", "question": "Why?", "reveal": "No pitch", "claim_ids": ["c1"], "target_seconds": 90, "interrupts": ["stat"]},
+                    {"n": 2, "name": "1841", "question": "Who?", "reveal": "Whitworth", "claim_ids": ["c2"], "target_seconds": 180, "interrupts": ["diagram"]},
+                    {"n": 3, "name": "1948", "question": "Then?", "reveal": "ISO", "claim_ids": ["c3"], "target_seconds": 180, "interrupts": ["map"]},
+                ],
+                "loops": [{"opens_in": 1, "pays_off_in": 3}],
+            })
+        if "Audit this script for retention" in prompt:
+            raise RuntimeError("all repair models unavailable")
+        if "HARD RULES:" in prompt:
+            return json.dumps(sentences)
+        raise AssertionError("unexpected prompt")
+
+    ctx = StageContext(
+        db=db,
+        storage=store,
+        router=LLMRouter("zero_spend", call=stub_call),
+        channel=channel,
+        work_dir=tmp_path / job_id,
+        job_tag=f"job-{job_id}",
+    )
+    from stages.common import save_json_artifact
+    save_json_artifact(ctx, job_id, "ledger", "ledger.json", {"claims": _sample_claims(45)})
+    job = db.execute("SELECT * FROM jobs WHERE id = ?", [job_id])[0]
+    job["topic_json"] = json.dumps({"topic": "Whitworth Threads", "angle": "Hidden industrial standard", "target_minutes": 9})
+
+    res = script.run(job, ctx)
+    assert res.next_state == "tts"
+    assert res.meta["repair_model"] == "deterministic_fallback"
+    saved = json.loads(store.files[(f"job-{job_id}", "script.json")].decode("utf-8"))
+    assert saved["models"]["repair"] == "deterministic_fallback"
+    ids = [s["id"] for s in saved["sentences"]]
+    assert "n001" in ids and "n001a" in ids
+    assert saved["word_count"] >= 1050
+
+
 def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
     db = _setup_db()
     job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)

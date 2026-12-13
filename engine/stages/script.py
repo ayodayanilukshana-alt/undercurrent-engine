@@ -20,8 +20,8 @@ from stages.common import (
     ts_log,
 )
 
-MIN_WORDS = 1200
-MAX_WORDS = 2250
+MIN_WORDS = 1050
+MAX_WORDS = 2400
 VALID_EMOTIONS = {"calm", "curious", "tense", "wry", "awed", "grave"}
 
 
@@ -33,47 +33,49 @@ def count_spoken_words(sentences: list[dict]) -> int:
     return total
 
 
-def _validate_outline(raw) -> dict | None:
+def _validate_outline(raw) -> dict:
     try:
         data = parse_llm_json(raw)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise ValueError(f"outline_json_error:{str(exc)[:100]}") from exc
     if not isinstance(data, dict):
-        return None
+        raise ValueError("outline_not_dict")
     if not data.get("title_working") or not isinstance(data.get("chapters"), list) or len(data["chapters"]) < 3:
-        return None
+        raise ValueError(f"outline_missing_chapters:{len(data.get('chapters') or [])}")
     if not isinstance(data.get("loops"), list) or len(data["loops"]) < 1:
-        return None
+        raise ValueError("outline_missing_loops")
     return data
 
 
-def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) -> list[dict] | None:
+def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) -> list[dict]:
     try:
         data = parse_llm_json(raw)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise ValueError(f"json_parse_error:{str(exc)[:100]}") from exc
     if isinstance(data, dict):
         for k in ("sentences", "script", "lines"):
             if isinstance(data.get(k), list):
                 data = data[k]
                 break
     if not isinstance(data, list) or not data:
-        return None
+        raise ValueError("empty_or_non_list_script")
 
     seen_ids: set[str] = set()
     normalized: list[dict] = []
-    for item in data:
+    for idx, item in enumerate(data):
         if not isinstance(item, dict):
-            return None
+            raise ValueError(f"sentence_{idx}_not_dict")
         sid = str(item.get("id") or "").strip()
         text = str(item.get("text") or "").strip()
-        if not sid or sid in seen_ids or not text:
-            return None
+        if not sid or sid in seen_ids:
+            raise ValueError(f"missing_or_duplicate_id:{sid or idx}")
+        if not text:
+            raise ValueError(f"empty_text:{sid}")
         seen_ids.add(sid)
         factual = bool(item.get("factual"))
         claim_id = item.get("claim_id")
         if factual and not claim_id:
-            return None
+            raise ValueError(f"factual_missing_claim_id:{sid}")
         emotion = str(item.get("emotion") or "calm").lower()
         if emotion not in VALID_EMOTIONS:
             emotion = "calm"
@@ -87,12 +89,50 @@ def _validate_sentences(raw, ledger: dict, *, min_words: int, max_words: int) ->
             "visual_hint": str(item.get("visual_hint") or "")[:120],
         })
 
-    if script_claims_covered(normalized, ledger):
-        return None
+    uncovered = script_claims_covered(normalized, ledger)
+    if uncovered:
+        raise ValueError(f"unverified_claim_ids:{uncovered[:5]}")
     wc = count_spoken_words(normalized)
     if not (min_words <= wc <= max_words):
-        return None
+        raise ValueError(f"word_count={wc}_outside_{min_words}..{max_words}")
     return normalized
+
+
+def _split_long_text(text: str, max_words: int = 26) -> list[str]:
+    words = [w for w in text.split() if w]
+    if len(words) <= max_words:
+        return [text]
+    # Split on clause punctuation near the midpoint if both halves remain >= 4 words.
+    candidates = [m.start() + 1 for m in re.finditer(r"[;—:,.]", text)]
+    mid = len(text) // 2
+    candidates.sort(key=lambda pos: abs(pos - mid))
+    for pos in candidates:
+        left = text[:pos].strip()
+        right = text[pos:].strip()
+        if len(left.split()) >= 4 and len(right.split()) >= 4:
+            return [left, right]
+    return [text]
+
+
+def cleanup_sentences(sentences: list[dict], ledger: dict) -> list[dict]:
+    """Deterministic cleanup fallback when LLM script_repair is unavailable."""
+    valid_ids = {c["id"] for c in ledger.get("claims", [])}
+    out: list[dict] = []
+    seen: set[str] = set()
+    for s in sentences:
+        item = dict(s)
+        if item.get("factual") and item.get("claim_id") not in valid_ids:
+            item["factual"] = False
+            item["claim_id"] = None
+        chunks = _split_long_text(str(item.get("text") or ""), max_words=26)
+        base_id = str(item.get("id") or "n")
+        for idx, chunk in enumerate(chunks):
+            new_id = base_id if idx == 0 else f"{base_id}{chr(ord('a') + idx - 1)}"
+            while new_id in seen:
+                new_id += "x"
+            seen.add(new_id)
+            out.append({**item, "id": new_id, "text": chunk})
+    return out
 
 
 def run(job: dict, ctx: StageContext) -> StageResult:
@@ -123,6 +163,8 @@ def run(job: dict, ctx: StageContext) -> StageResult:
 
     target_minutes = max(8, min(15, int(round(float(topic.get("target_minutes") or 10)))))
     target_words = target_minutes * 150
+    min_words = min(MIN_WORDS, int(round(target_words * 0.85)))
+    max_words = max(MAX_WORDS, int(round(target_words * 1.15)))
 
     ledger_summary = [
         {"id": c["id"], "type": c.get("type"), "text": c["text"]}
@@ -141,10 +183,7 @@ def run(job: dict, ctx: StageContext) -> StageResult:
     outline_holder: dict = {}
 
     def val_outline(raw) -> bool:
-        parsed = _validate_outline(raw)
-        if not parsed:
-            return False
-        outline_holder["value"] = parsed
+        outline_holder["value"] = _validate_outline(raw)
         return True
 
     res_outline = ctx.router.run("script_outline", outline_prompt, validate=val_outline)
@@ -163,21 +202,18 @@ def run(job: dict, ctx: StageContext) -> StageResult:
     draft_holder: dict = {}
 
     def val_draft(raw) -> bool:
-        parsed = _validate_sentences(raw, ledger, min_words=900, max_words=2600)
-        if not parsed:
-            return False
-        draft_holder["value"] = parsed
+        draft_holder["value"] = _validate_sentences(raw, ledger, min_words=min_words, max_words=max_words)
         return True
 
     res_draft = ctx.router.run("script_draft", draft_prompt, validate=val_draft)
     draft_sentences = draft_holder["value"]
     ts_log(f"script: draft ready ({len(draft_sentences)} sentences, {count_spoken_words(draft_sentences)} words)")
 
-    # 3. Retention repair
+    # 3. Retention repair (non-fatal if all models fail: keep validated draft + deterministic cleanup)
     repair_prompt = (
         load_prompt("script_repair").strip()
         + "\n\nTARGET_WORDS: "
-        + f"{target_words} (must stay between {MIN_WORDS} and {MAX_WORDS} words)\n"
+        + f"{target_words} (must stay between {min_words} and {max_words} words)\n"
         + "VALID_LEDGER_IDS: "
         + json.dumps([c["id"] for c in ledger["claims"]])
         + "\nSCRIPT: "
@@ -186,14 +222,18 @@ def run(job: dict, ctx: StageContext) -> StageResult:
     repaired_holder: dict = {}
 
     def val_repair(raw) -> bool:
-        parsed = _validate_sentences(raw, ledger, min_words=MIN_WORDS, max_words=MAX_WORDS)
-        if not parsed:
-            return False
-        repaired_holder["value"] = parsed
+        repaired_holder["value"] = _validate_sentences(raw, ledger, min_words=min_words, max_words=max_words)
         return True
 
-    res_repair = ctx.router.run("script_draft", repair_prompt, validate=val_repair)
-    final_sentences = repaired_holder["value"]
+    try:
+        res_repair = ctx.router.run("script_draft", repair_prompt, validate=val_repair)
+        final_sentences = repaired_holder["value"]
+        repair_model = res_repair["model"]
+    except Exception as exc:
+        ts_log(f"[WARN] script_repair failed ({str(exc)[:180]}); keeping validated script_draft")
+        final_sentences = cleanup_sentences(draft_sentences, ledger)
+        repair_model = "deterministic_fallback"
+
     wc = count_spoken_words(final_sentences)
 
     script_doc = {
@@ -207,12 +247,12 @@ def run(job: dict, ctx: StageContext) -> StageResult:
         "models": {
             "outline": res_outline["model"],
             "draft": res_draft["model"],
-            "repair": res_repair["model"],
+            "repair": repair_model,
         },
     }
     script_key = save_json_artifact(ctx, job["id"], "script", "script.json", script_doc)
     return StageResult(
         next_state="tts",
         keys={"script_key": script_key},
-        meta={"word_count": wc, "title": outline["title_working"]},
+        meta={"word_count": wc, "title": outline["title_working"], "repair_model": repair_model},
     )
