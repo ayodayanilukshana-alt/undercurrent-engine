@@ -1,0 +1,394 @@
+import json
+import sqlite3
+import sys
+from pathlib import Path
+import wave
+
+import pytest
+
+sys.path.insert(0, "engine")
+
+import create_test_job
+import init_db
+import import_channels
+from llm_router import LLMRouter, RelayClient, RouterError
+import run_stages
+from stages import research, script, topic, tts, verify
+from stages.common import StageContext
+
+
+class _SQLiteDB:
+    def __init__(self):
+        self.conn = sqlite3.connect(":memory:")
+
+    def execute(self, sql, params=None):
+        cur = self.conn.execute(sql, params or [])
+        if cur.description is None:
+            self.conn.commit()
+            return []
+        cols = [d[0] for d in cur.description]
+        rows = [{cols[i]: row[i] for i in range(len(cols))} for row in cur.fetchall()]
+        self.conn.commit()
+        return rows
+
+    def batch(self, statements):
+        out = []
+        for entry in statements:
+            sql, params = (entry, None) if isinstance(entry, str) else entry
+            out.append(self.execute(sql, params))
+        return out
+
+
+class _FakeStorage:
+    def __init__(self):
+        self.files: dict[tuple[str, str], bytes] = {}
+
+    def put(self, tag, filename, local_path):
+        data = Path(local_path).read_bytes()
+        self.files[(tag, filename)] = data
+        return {"tag": tag, "filename": filename, "size": len(data)}
+
+    def get_signed_url(self, tag, filename):
+        if (tag, filename) not in self.files:
+            raise FileNotFoundError(f"{tag}/{filename}")
+        return f"https://example.invalid/{tag}/{filename}"
+
+    def download(self, tag, filename, dest_path):
+        if (tag, filename) not in self.files:
+            raise FileNotFoundError(f"{tag}/{filename}")
+        dest = Path(dest_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.files[(tag, filename)])
+        return dest
+
+    def delete(self, tag, filename):
+        return self.files.pop((tag, filename), None) is not None
+
+    def delete_release(self, tag):
+        keys = [k for k in self.files if k[0] == tag]
+        for k in keys:
+            del self.files[k]
+        return bool(keys)
+
+
+def _setup_db():
+    db = _SQLiteDB()
+    init_db.init_db("db/schema.sql", db=db)
+    import_channels.import_channels("db/channels.seed.json", db=db, assert_all_disabled=True)
+    return db
+
+
+def _sample_sources():
+    text = (
+        "Joseph Whitworth proposed standardized screw threads in 1841 across Britain. "
+        "Before 1841 every workshop cut its own bolts and nuts with unique pitches. "
+        "British Standard Whitworth used a 55 degree thread angle and rounded crests. "
+        "The Royal Navy adopted Whitworth threads for steam engine repairs in 1845. "
+        "William Sellers introduced an alternative 60 degree flat-topped thread in 1864 in Philadelphia. "
+        "During World War Two mismatched British and American bolt threads cost millions in spare parts. "
+        "In 1948 the Unified Thread Standard merged the two systems at 60 degrees. "
+        "Every railway, bridge, and locomotive relied on interchangeable fasteners after 1850."
+    )
+    return [
+        {"id": "s1", "title": "British Standard Whitworth", "url": "https://en.wikipedia.org/wiki/British_Standard_Whitworth", "retrieved_at": "2026-12-13T00:00:00Z", "text": text},
+        {"id": "s2", "title": "Unified Thread Standard", "url": "https://www.wikidata.org/wiki/Q12345", "retrieved_at": "2026-12-13T00:00:00Z", "text": text},
+    ]
+
+
+def _sample_claims(n=45):
+    base = [
+        ("Joseph Whitworth proposed standardized screw threads in 1841 across Britain", "date"),
+        ("Before 1841 every workshop cut its own bolts and nuts with unique pitches", "fact"),
+        ("British Standard Whitworth used a 55 degree thread angle and rounded crests", "statistic"),
+        ("The Royal Navy adopted Whitworth threads for steam engine repairs in 1845", "date"),
+        ("William Sellers introduced an alternative 60 degree flat-topped thread in 1864", "date"),
+        ("In 1948 the Unified Thread Standard merged the two systems at 60 degrees", "date"),
+        ("Every railway and locomotive relied on interchangeable fasteners after 1850", "fact"),
+    ]
+    claims = []
+    for i in range(1, n + 1):
+        txt, ctype = base[(i - 1) % len(base)]
+        claims.append({
+            "id": f"c{i}",
+            "text": txt,
+            "type": ctype,
+            "source_ids": ["s1", "s2"] if ctype in ("date", "statistic") else ["s1"],
+            "quote_span": txt[:60],
+            "confidence": "high",
+        })
+    return claims
+
+
+def _sample_script_sentences(n_words_target=1320):
+    # 110 sentences * 12 words = 1320 words (inside 1200..2250)
+    sentences = []
+    for i in range(1, 111):
+        factual = i % 2 == 1
+        txt = (
+            "Whitworth standardized British screw threads in 1841 across every major workshop. [beat]"
+            if factual
+            else "That quiet mechanical choice still shapes how modern machines stay together. [pause]"
+        )
+        sentences.append({
+            "id": f"n{i:03d}",
+            "text": txt,
+            "factual": factual,
+            "claim_id": f"c{((i - 1) % 40) + 1}" if factual else None,
+            "chapter": ((i - 1) // 22) + 1,
+            "emotion": "curious" if i == 1 else "calm",
+            "visual_hint": "technical screw thread cutaway",
+        })
+    return sentences
+
+
+def _write_tiny_wav(path: Path, seconds: float = 0.2) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    n = max(1, int(round(seconds * 48000)))
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(48000)
+        wf.writeframes(b"\x01\x00" * n)
+
+
+# --- RelayClient & Router tests ---
+
+
+def test_relay_client_http_and_missing_key(monkeypatch):
+    monkeypatch.delenv("RELAY_API_KEY", raising=False)
+    monkeypatch.delenv("RELAY_KEY", raising=False)
+    rc = RelayClient()
+    with pytest.raises(RouterError, match="RELAY_API_KEY"):
+        rc("hy4flash", "hello")
+
+    captured = {}
+
+    class _Resp:
+        def __init__(self, code, data):
+            self.status_code = code
+            self._data = data
+            self.text = json.dumps(data)
+
+        def json(self):
+            return self._data
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["payload"] = json
+        return _Resp(200, {"choices": [{"message": {"content": '{"ok": true}'}}]})
+
+    monkeypatch.setattr("llm_router.requests.post", fake_post)
+    monkeypatch.setenv("RELAY_API_KEY", "rly-secret")
+    out = LLMRouter("zero_spend").run("topic_discovery", "pick a topic")
+    assert out["model"] == "hy4flash"
+    assert out["output"] == '{"ok": true}'
+    assert captured["url"] == "https://api.relaymodels.com/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer rly-secret"
+
+
+def test_router_exclude_models_differs_verifier():
+    chain = LLMRouter("zero_spend").chain("claim_verification", exclude_models={"nemotron-3-ultra"})
+    assert "nemotron-3-ultra" not in chain
+    assert chain[0] == "qwen3.7-max"
+
+
+# --- Stage-level & end-to-end tests ---
+
+
+def test_whitelist_check():
+    assert research.is_whitelisted_url("https://en.wikipedia.org/wiki/Standard_gauge")
+    assert research.is_whitelisted_url("https://www.nist.gov/pml/weights-and-measures")
+    assert not research.is_whitelisted_url("https://random-blog.example.com/post")
+
+
+def test_verify_rejects_and_loops_back(tmp_path):
+    db = _setup_db()
+    job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)
+    store = _FakeStorage()
+    tag = f"job-{job_id}"
+    sources = _sample_sources()
+    bad_claims = _sample_claims(42)
+    bad_claims[0]["source_ids"] = []  # rejected by code gate
+    bad_claims[1]["text"] = "Unrelated invented claim 1999 with no support"
+
+    (tmp_path / job_id).mkdir(parents=True, exist_ok=True)
+    ctx = StageContext(
+        db=db,
+        storage=store,
+        router=LLMRouter("zero_spend", call=lambda m, p: "[]"),
+        channel=db.execute("SELECT * FROM channels WHERE slug = ?", ["the-quiet-standard"])[0],
+        work_dir=tmp_path / job_id,
+        job_tag=tag,
+    )
+    from stages.common import save_json_artifact
+    save_json_artifact(ctx, job_id, "sources", "sources.json", {"sources": sources})
+    key = save_json_artifact(ctx, job_id, "raw_ledger", "raw_ledger.json", {"claims": bad_claims, "builder_model": "nemotron-3-ultra", "loop": 0})
+    job = db.execute("SELECT * FROM jobs WHERE id = ?", [job_id])[0]
+    job["claim_ledger_key"] = key
+
+    res = verify.run(job, ctx)
+    assert res.next_state == "research"
+    assert res.meta["loop_back"] is True
+
+
+def test_tts_split_sentence_segments():
+    segs = tts.split_sentence_segments("In 1841, [beat] Whitworth proposed a standard. [pause]")
+    assert segs == [
+        ("speech", "In 1841,"),
+        ("silence", 0.4),
+        ("speech", "Whitworth proposed a standard."),
+        ("silence", 0.9),
+    ]
+
+
+def test_end_to_end_pipeline_topic_to_tts_and_resume(monkeypatch, tmp_path):
+    db = _setup_db()
+    job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)
+    store = _FakeStorage()
+
+    # Mock external Wikipedia/Wikidata fetchers
+    monkeypatch.setattr(
+        topic,
+        "fetch_candidates",
+        lambda ch: [{"source": "wikipedia_dyk", "title": "British Standard Whitworth", "summary": "First national screw thread standard."}],
+    )
+    monkeypatch.setattr(research, "fetch_sources", lambda tp, lang: _sample_sources())
+
+    # Mock audio/ffprobe calls so test runs fast without external ffmpeg/network TTS
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gem-key")
+    monkeypatch.setenv("GEMINI_TTS_DELAY_S", "0")
+    monkeypatch.setattr(tts, "call_gemini_tts", lambda text, lang, voice, out_wav: (False, ""))
+    # Also test fallback to edge-tts: Gemini returns False -> cleanly switches entire job to edge-tts
+    def fake_edge(text, lang, out_wav):
+        _write_tiny_wav(out_wav, 0.25)
+        return "en-US-AndrewMultilingualNeural(+0%)"
+
+    monkeypatch.setattr(tts, "call_edge_tts", fake_edge)
+    monkeypatch.setattr(tts, "_concat_wavs", lambda wavs, out_wav: _write_tiny_wav(out_wav, max(0.25, len(wavs) * 0.25)))
+    monkeypatch.setattr(tts, "probe_duration", lambda p: 27.5 if Path(p).name == "narration.wav" else 0.25)
+
+    calls = []
+    sentences = _sample_script_sentences()
+
+    def stub_llm(model, prompt):
+        calls.append((model, prompt[:40]))
+        if "propose 5 topics" in prompt:
+            return json.dumps({
+                "topics": [{
+                    "topic": "Why Every Bolt Has Whitworth's Ghost Inside It",
+                    "angle": "Standardized screw threads quietly created interchangeable industrial manufacturing.",
+                    "why_it_is_surprising": "Before 1841 two identical-looking bolts from rival shops could not fit.",
+                    "search_terms": ["British Standard Whitworth", "Unified Thread Standard"],
+                    "target_minutes": 9,
+                    "risk": "low",
+                    "evergreen_score": 9,
+                }],
+                "pick": 0,
+            })
+        if "extract 60-120 atomic factual claims" in prompt:
+            return json.dumps({"claims": _sample_claims(45)})
+        if "skeptical fact-checker" in prompt:
+            # Verify builder model was excluded!
+            assert model != "nemotron-3-ultra"
+            # Return verdicts matching all claim ids present in the payload
+            payload_str = prompt.split("CLAIMS+SOURCES:", 1)[1].split("OUTPUT JSON", 1)[0].strip()
+            batch_claims = json.loads(payload_str)
+            verdicts = []
+            for idx, item in enumerate(batch_claims):
+                if idx == 0:
+                    verdicts.append({
+                        "id": item["id"],
+                        "verdict": "partially",
+                        "fix": "Joseph Whitworth proposed standardized screw threads in 1841 across Britain",
+                        "note": "tightened scope",
+                    })
+                elif idx == len(batch_claims) - 1 and len(batch_claims) > 40:
+                    verdicts.append({"id": item["id"], "verdict": "unsupported", "note": "dropped"})
+                else:
+                    verdicts.append({"id": item["id"], "verdict": "supported", "note": "exact match"})
+            return json.dumps(verdicts)
+        if "REQUIRED STRUCTURE:" in prompt:
+            return json.dumps({
+                "title_working": "The Screw Thread That Built Modern Industry",
+                "chapters": [
+                    {"n": 1, "name": "Cold Open", "question": "Why did bolts fail?", "reveal": "No shared pitch", "claim_ids": ["c1"], "target_seconds": 90, "interrupts": ["stat"]},
+                    {"n": 2, "name": "1841", "question": "Who fixed it?", "reveal": "Whitworth", "claim_ids": ["c2", "c3"], "target_seconds": 180, "interrupts": ["diagram"]},
+                    {"n": 3, "name": "1948", "question": "Why change again?", "reveal": "Unified 60 deg", "claim_ids": ["c6"], "target_seconds": 180, "interrupts": ["map"]},
+                ],
+                "loops": [{"opens_in": 1, "pays_off_in": 3}],
+            })
+        if "HARD RULES:" in prompt or "Audit this script for retention" in prompt:
+            return json.dumps(sentences)
+        raise AssertionError(f"Unexpected prompt: {prompt[:120]}")
+
+    router = LLMRouter("zero_spend", call=stub_llm)
+    summary = run_stages.run_job(
+        job_id,
+        upto_stage="tts",
+        db=db,
+        storage_client=store,
+        router=router,
+        work_root=tmp_path,
+    )
+
+    assert summary["state"] == "scenes"
+    assert [s["stage"] for s in summary["stages"]] == ["topic", "research", "verify", "script", "tts"]
+    assert summary["router_ratio_spent"] > 0
+
+    job_row = db.execute("SELECT * FROM jobs WHERE id = ?", [job_id])[0]
+    assert job_row["lock_owner"] is None
+    assert job_row["topic_json"]
+    assert job_row["claim_ledger_key"] == f"job-{job_id}/ledger.json"
+    assert job_row["script_key"] == f"job-{job_id}/script.json"
+    assert job_row["srt_key"] == f"job-{job_id}/captions.srt"
+
+    timed = json.loads(store.files[(f"job-{job_id}", "script_timed.json")].decode("utf-8"))
+    assert timed["tts_engine"] == "edge-tts"
+    assert timed["total_duration_s"] == 27.5
+    assert len(timed["sentences"]) == 110
+    assert (f"job-{job_id}", "narration.wav") in store.files
+    assert (f"job-{job_id}", "captions.srt") in store.files
+    assert "00:00:00,000 -->" in store.files[(f"job-{job_id}", "captions.srt")].decode("utf-8")
+
+    # Resumability / idempotency check: re-running from topic..tts skips every stage with 0 new LLM calls
+    prev_calls = len(calls)
+    resumed = run_stages.run_job(
+        job_id,
+        from_stage="topic",
+        upto_stage="tts",
+        db=db,
+        storage_client=store,
+        router=router,
+        work_root=tmp_path,
+    )
+    assert len(calls) == prev_calls
+    assert all(s["meta"].get("skipped") is True for s in resumed["stages"])
+
+
+def test_run_stages_records_alert_on_third_failure(monkeypatch, tmp_path):
+    db = _setup_db()
+    job_id = create_test_job.create_test_job("the-quiet-standard", "zero_spend", db=db)
+    store = _FakeStorage()
+    monkeypatch.setattr(topic, "fetch_candidates", lambda ch: [{"source": "test", "title": "T", "summary": "S"}])
+    bad_router = LLMRouter("zero_spend", call=lambda m, p: (_ for _ in ()).throw(RuntimeError("boom")))
+
+    for attempt in (1, 2):
+        with pytest.raises(RouterError):
+            run_stages.run_job(job_id, upto_stage="topic", db=db, storage_client=store, router=bad_router, work_root=tmp_path)
+        row = db.execute("SELECT state, attempt, lock_owner FROM jobs WHERE id = ?", [job_id])[0]
+        assert row["state"] == "topic"
+        assert row["attempt"] == attempt
+        assert row["lock_owner"] is None
+
+    with pytest.raises(RouterError):
+        run_stages.run_job(job_id, upto_stage="topic", db=db, storage_client=store, router=bad_router, work_root=tmp_path)
+    row = db.execute("SELECT state, attempt FROM jobs WHERE id = ?", [job_id])[0]
+    assert row["state"] == "failed"
+    assert row["attempt"] == 3
+    alerts = db.execute("SELECT level, message FROM alerts WHERE job_id = ?", [job_id])
+    assert len(alerts) == 1 and alerts[0]["level"] == "error"

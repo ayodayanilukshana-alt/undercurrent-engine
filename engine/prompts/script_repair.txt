@@ -1,0 +1,2 @@
+Audit this script for retention. List and fix: (a) any stretch over 45 s without a new question, reveal, number or visual change, (b) any sentence over 22 words, (c) repeated sentence openers 3+ times in a row, (d) any factual:true sentence whose claim_id is missing from the ledger, (e) any sentence that sounds like encyclopedia text copied from a source (keep meaning, change structure).
+Return the full corrected sentence array with the same ids; add new ids only by inserting n014a, n014b style ids.

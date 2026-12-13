@@ -1,0 +1,89 @@
+name: test-content-pipeline
+on:
+  workflow_dispatch:
+    inputs:
+      channel_slug:
+        description: "Channel slug from db/channels.seed.json"
+        required: true
+        default: "the-quiet-standard"
+        type: string
+      mode:
+        description: "LLMRouter mode"
+        required: true
+        default: "zero_spend"
+        type: choice
+        options:
+          - zero_spend
+          - quality
+concurrency: {group: "test-content-${{ inputs.channel_slug }}", cancel-in-progress: false}
+env:
+  TURSO_URL: ${{ secrets.TURSO_URL }}
+  TURSO_TOKEN: ${{ secrets.TURSO_TOKEN }}
+  RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  MEDIA_REPO: ${{ vars.MEDIA_REPO }}
+  MEDIA_TOKEN: ${{ secrets.MEDIA_TOKEN }}
+jobs:
+  run-text-and-tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Create test job in Turso
+        id: job
+        run: |
+          JOB_ID=$(python engine/create_test_job.py --channel "${{ inputs.channel_slug }}" --mode "${{ inputs.mode }}")
+          echo "job_id=$JOB_ID" >> "$GITHUB_OUTPUT"
+          echo "Created test job: $JOB_ID"
+      - name: Run stages topic through tts
+        run: python engine/run_stages.py --job "${{ steps.job.outputs.job_id }}" --upto tts --mode "${{ inputs.mode }}"
+      - name: Print pipeline summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, "engine")
+          import storage, turso
+
+          job_id = "${{ steps.job.outputs.job_id }}"
+          db = turso.conn()
+          rows = db.execute("SELECT * FROM jobs WHERE id = ?", [job_id])
+          if not rows:
+              print("Job not found:", job_id)
+              sys.exit(1)
+          job = rows[0]
+          topic = json.loads(job["topic_json"]) if job.get("topic_json") else {}
+          work_dir = Path("work") / job_id
+
+          def read_art(name):
+              p = work_dir / name
+              if not p.is_file():
+                  try:
+                      storage.download(f"job-{job_id}", name, p)
+                  except Exception:
+                      return {}
+              return json.loads(p.read_text(encoding="utf-8"))
+
+          ledger = read_art("ledger.json")
+          script = read_art("script.json")
+          timed = read_art("script_timed.json")
+
+          print("=== UNDERCURRENT Content Pipeline Summary ===")
+          print("Job ID:              ", job_id)
+          print("State:               ", job.get("state"))
+          print("Topic chosen:        ", topic.get("topic", "N/A"))
+          print("Angle:               ", topic.get("angle", "N/A"))
+          print("Claim ledger count:  ", len(ledger.get("claims", [])))
+          print("Code gate pass ratio:", ledger.get("pass_ratio", "N/A"))
+          print("Script word count:   ", script.get("word_count", "N/A"))
+          dur_s = float(timed.get("total_duration_s") or 0.0)
+          print("Narration duration:  ", f"{dur_s / 60.0:.2f} min ({dur_s:.1f} s)")
+          print("TTS engine / voice:  ", timed.get("tts_engine", "N/A"), "/", timed.get("voice", "N/A"))
+          print("Router ratio spent:  ", job.get("router_ratio_spent"))
+          if job.get("last_error"):
+              print("Last error:          ", job.get("last_error"))
+          PY

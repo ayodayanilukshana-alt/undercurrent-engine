@@ -1,0 +1,7 @@
+You are the editor of the documentary channel "{channel_name}". Channel card (verbatim): {concept_json}
+Recent published titles (do not repeat or closely paraphrase): {last_40_titles}
+Candidate pool from retrieval (Wikipedia 'Did you know', Wikidata categories, NASA/public API feeds): {candidates}
+TASK: propose 5 topics. Each must (1) fit the channel card, (2) still matter in 3 years, (3) have a counter-intuitive angle that a casual viewer would not predict from the title, (4) be answerable from public primary or encyclopedic sources, (5) support 8-15 minutes without padding.
+Reject topics that are: recent breaking news, unverifiable rumours, medical/legal/financial advice, or about private individuals.
+OUTPUT JSON array of 5: {"topic","angle","why_it_is_surprising","search_terms":[...],"target_minutes":8-15,"risk":"low|medium|high","evergreen_score":1-10}.
+Then add "pick": index of the best by evergreen_score and uniqueness.

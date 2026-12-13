@@ -1,0 +1,7 @@
+You build a claim ledger from SOURCES ONLY. You have no other knowledge for this task.
+TOPIC: {topic} ANGLE: {angle}
+SOURCES (id, url, text): {sources}
+TASK: extract 60-120 atomic factual claims the documentary may use. One fact per claim.
+Each claim: {"id":"c1","text":"<one sentence, self-contained>","type":"fact|date|statistic|quote|causal|definition","source_ids":["s2"],"quote_span":"<exact words from the source supporting it, max 25 words>","confidence":"high|medium|low"}
+RULES: (1) quote_span must appear verbatim in the cited source. (2) Never merge facts from different sources into one claim. (3) Numbers and dates must be copied exactly. (4) Causal claims ("X caused Y") need a source that states the causality; otherwise mark type "causal" and confidence "low". (5) If sources conflict, create both claims and add "conflict_with":"cN". (6) Do not add claims without a source.
+OUTPUT: {"claims":[...]} only.

@@ -1,0 +1,4 @@
+Design the structure of a {target_minutes}-minute documentary for "{channel_name}" using ONLY this verified ledger: {ledger_summary}
+Channel voice rules: {voice_rules}
+REQUIRED STRUCTURE: (1) Cold open (30-45 s): a concrete scene or paradox that raises a question the viewer needs answered. (2) Promise (10 s). (3) 5-8 chapters, each with its own mini-question and a reveal. (4) At least 3 curiosity loops opened early and paid off later. (5) A pattern interrupt (new visual form, a surprising number, a reversal) at least every {interrupt_s} seconds. (6) A final chapter that reframes the opening. (7) Ending: one clear takeaway and one question for comments. No "like and subscribe" in the first 60 s.
+OUTPUT JSON: {"title_working","chapters":[{"n","name","question","reveal","claim_ids":[...],"target_seconds","interrupts":[...]}],"loops":[{"opens_in":n,"pays_off_in":n}]}
