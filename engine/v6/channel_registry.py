@@ -3,7 +3,7 @@
 Reads `db/channels.seed.json` directly from the repo (preserving all 15 channel cards verbatim!)
 and gives EVERY channel a genuinely distinct Engine + Palette + Typography + Surface + Audio Bed."""
 from __future__ import annotations
-import json, os
+import json, os, sys
 from typing import Any
 
 # 15 Distinct Channel Visual DNA Archetypes spanning 5 genuinely different Render Engines:
@@ -226,13 +226,13 @@ def load_all_channels(repo_root: str) -> list[dict[str, Any]]:
             data = json.loads(open(seed_path, "r", encoding="utf-8").read())
             if isinstance(data, list) and len(data) >= 1:
                 raw_channels = data
-                print(f"[v6/registry] loaded {len(data)} channels from db/channels.seed.json", flush=True)
+                print(f"[v6/registry] loaded {len(data)} channels from db/channels.seed.json", file=sys.stderr, flush=True)
         except Exception as exc:
-            print(f"[v6/registry] WARN could not parse db/channels.seed.json ({exc}); using fallback list", flush=True)
+            print(f"[v6/registry] WARN could not parse db/channels.seed.json ({exc}); using fallback list", file=sys.stderr, flush=True)
 
     if not raw_channels:
         raw_channels = FALLBACK_CHANNELS
-        print(f"[v6/registry] using built-in 15-channel fallback registry", flush=True)
+        print(f"[v6/registry] using built-in 15-channel fallback registry", file=sys.stderr, flush=True)
 
     used_profiles: set[int] = set()
     enriched: list[dict[str, Any]] = []

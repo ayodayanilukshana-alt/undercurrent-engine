@@ -8,11 +8,8 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from engine.v6.channel_registry import get_channel_by_slug, load_all_channels
-from engine.v6.media_assets import (
-    SR, ensure_fonts, generate_sfx_pack, generate_textures, hunt_photos,
-    make_contact_sheet, master_audio, probe_duration, project_map, trim_voice,
-)
-from engine.v6.ai_showrunner import assemble_v6_plan, plan_fast_cut_episode
+
+SR = 48000
 
 PIPER_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high/en_US-ryan-high.onnx"
 PIPER_CFG = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high/en_US-ryan-high.onnx.json"
@@ -98,6 +95,7 @@ def _tts_piper(text: str, out_wav: str, cache_dir: str = ".cache/piper") -> bool
 
 
 def synth_fast_shots_tts(shots: list[dict], work_dir: str, lang: str, voice_idx: int) -> tuple[str, list[dict]]:
+    from engine.v6.media_assets import probe_duration, trim_voice
     os.makedirs(work_dir, exist_ok=True)
     gem_bad = False
     edge_bad = False
@@ -155,6 +153,11 @@ def synth_fast_shots_tts(shots: list[dict], work_dir: str, lang: str, voice_idx:
 
 
 def run_channel_build(slug: str, shots_count: int = 14, custom_topic: str = "auto") -> dict:
+    from engine.v6.media_assets import (
+        ensure_fonts, generate_sfx_pack, generate_textures, hunt_photos,
+        master_audio, probe_duration, project_map,
+    )
+    from engine.v6.ai_showrunner import assemble_v6_plan, plan_fast_cut_episode
     ch = get_channel_by_slug(REPO_ROOT, slug)
     dna = ch["dna"]
     seed = int(hashlib.md5(f"{slug}:{custom_topic}".encode()).hexdigest()[:8], 16) % 10000
@@ -249,6 +252,7 @@ if __name__ == "__main__":
     if a.emit_matrix:
         emit_matrix(a.emit_matrix)
     elif a.contact_sheet:
+        from engine.v6.media_assets import make_contact_sheet
         make_contact_sheet(a.contact_sheet[0], a.contact_sheet[1])
     elif a.channel:
         run_channel_build(a.channel, a.shots, a.topic)
