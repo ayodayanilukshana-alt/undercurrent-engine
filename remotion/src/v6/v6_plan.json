@@ -1,0 +1,61 @@
+{
+  "fps": 24,
+  "durationInFrames": 120,
+  "durationSeconds": 5.0,
+  "topic": "Placeholder",
+  "audioFile": "v6/mix.wav",
+  "channel": {
+    "slug": "sample",
+    "name": "Sample",
+    "language": "en",
+    "engine": "CINE_CUT",
+    "palette": {
+      "bg": "#150406",
+      "bg2": "#4a0c12",
+      "surface": "#1c090c",
+      "paper": "#f2eadb",
+      "ink": "#181212",
+      "text": "#ffffff",
+      "muted": "#d8c4c6",
+      "accent": "#e32626",
+      "accentRgb": "227,38,38",
+      "accent2": "#22d462"
+    },
+    "typography": {
+      "display": "oswald",
+      "body": "baskerville",
+      "upper": true
+    },
+    "surface": {
+      "mode": "dark",
+      "grid": true,
+      "gridSize": 84,
+      "gridOpacity": 0.1,
+      "spotlight": true,
+      "grainOpacity": 0.18,
+      "vignette": 0.85,
+      "tapeAccent": true
+    },
+    "camera": {
+      "tilt3D": 3.5,
+      "pushPct": 4.0,
+      "shakeOnImpact": true
+    },
+    "audioBed": "magnates_pulse"
+  },
+  "shots": [
+    {
+      "id": "s0",
+      "type": "impact_hook",
+      "start_s": 0.0,
+      "end_s": 5.0,
+      "transition": "hard_cut",
+      "camera_move": "push_in",
+      "data": {
+        "badge": "V6",
+        "headline_top": "UNDERCURRENT",
+        "headline_accent": "FAST CUT STUDIO"
+      }
+    }
+  ]
+}

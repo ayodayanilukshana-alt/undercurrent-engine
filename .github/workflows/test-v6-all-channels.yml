@@ -1,0 +1,152 @@
+name: test-v6-all-channels
+
+on:
+  workflow_dispatch:
+    inputs:
+      selection:
+        description: "Run ALL 15 channels from db/channels.seed.json at once, or 5-engine showcase, or batches"
+        required: true
+        type: choice
+        default: "all_channels"
+        options:
+          - all_channels
+          - first_5_distinct_engines
+          - batch_1_5
+          - batch_6_10
+          - batch_11_15
+      single_channel_slug:
+        description: "Optional: override selection and run ONE specific channel slug (leave blank to use selection above)"
+        required: false
+        default: ""
+      shots:
+        description: "Number of fast visual shots per sample (14 shots ~ 40s, ~2.8s avg cut)"
+        required: true
+        default: "14"
+      custom_topic:
+        description: "Leave 'auto' so AI invents a unique topic per channel, or type a custom topic for a single channel"
+        required: true
+        default: "auto"
+
+jobs:
+  plan-channels:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: pick
+        env:
+          PYTHONPATH: "."
+        run: |
+          SEL="${{ inputs.selection }}"
+          if [ -n "${{ inputs.single_channel_slug }}" ]; then
+            SEL="${{ inputs.single_channel_slug }}"
+          fi
+          MAT=$(python engine/v6/run_v6_channel.py --emit-matrix "$SEL")
+          echo "Resolved channel matrix: $MAT"
+          echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
+
+  render-channel:
+    needs: plan-channels
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        channel: ${{ fromJson(needs.plan-channels.outputs.matrix) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Cache Piper TTS neural voice
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v6-piper-ryan-high-v1
+
+      - name: Cache historical GeoJSON basemaps
+        uses: actions/cache@v4
+        with:
+          path: .cache/basemaps
+          key: v6-basemaps-v1
+
+      - name: Install Python, FFmpeg, Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion
+          npm ci || npm install
+
+      - name: Build V6 Fast-Cut Episode (AI Showrunner + 4-Tier Real Photos + GeoJSON Map + TTS + -14 LUFS Mix)
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          TOPIC="${{ inputs.custom_topic }}"
+          if [ -z "${{ inputs.single_channel_slug }}" ]; then
+            TOPIC="auto"
+          fi
+          python -u engine/v6/run_v6_channel.py \
+            --channel "${{ matrix.channel }}" \
+            --shots "${{ inputs.shots }}" \
+            --topic "$TOPIC"
+
+      - name: Typecheck Remotion V6
+        run: |
+          cd remotion
+          npx tsc --noEmit
+
+      - name: Render V6Doc 1080p 24fps and encode compact crisp MP4
+        run: |
+          mkdir -p out
+          cd remotion
+          npx remotion render src/v6/index.ts V6Doc "../out/v6_${{ matrix.channel }}_raw.mp4" \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=2 \
+            --gl=angle
+          cd ..
+
+          ffmpeg -nostdin -y -v error -i "out/v6_${{ matrix.channel }}_raw.mp4" \
+            -c:v libx264 -crf 23 -maxrate 4200k -bufsize 8400k -preset medium -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -movflags +faststart \
+            "out/v6_${{ matrix.channel }}.mp4"
+
+          ls -lh "out/v6_${{ matrix.channel }}.mp4"
+
+      - name: Generate 4x3 Contact Sheet
+        run: |
+          python -u engine/v6/run_v6_channel.py --contact-sheet "out/v6_${{ matrix.channel }}.mp4" "out/sheet_${{ matrix.channel }}.jpg"
+
+      - name: Upload Channel Fast-Cut MP4 + Contact Sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-channel-${{ matrix.channel }}
+          path: |
+            out/v6_${{ matrix.channel }}.mp4
+            out/sheet_${{ matrix.channel }}.jpg
+          retention-days: 7
