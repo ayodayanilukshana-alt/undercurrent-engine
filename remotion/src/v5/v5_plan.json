@@ -1,0 +1,48 @@
+{
+  "fps": 24,
+  "durationInFrames": 240,
+  "durationSeconds": 10.0,
+  "world": "magnates_crimson",
+  "audioFile": "v5/mix.wav",
+  "topic": "Sample",
+  "bounds": {
+    "minX": 0,
+    "minY": 0,
+    "width": 4000,
+    "height": 2400
+  },
+  "camera": [
+    {
+      "t": 0,
+      "x": 960,
+      "y": 540,
+      "z": 1,
+      "r": 0
+    },
+    {
+      "t": 10,
+      "x": 960,
+      "y": 530,
+      "z": 1.06,
+      "r": 0
+    }
+  ],
+  "shakes": [],
+  "flashes": [],
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "date_roll_hero",
+      "x": 960,
+      "y": 540,
+      "t0": 0.0,
+      "t1": 10.0,
+      "data": {
+        "eyebrow": "UNDERCURRENT V5",
+        "year_from": 1900,
+        "year_to": 2026,
+        "subtitle": "MULTI-WORLD STUDIO"
+      }
+    }
+  ]
+}

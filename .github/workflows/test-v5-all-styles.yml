@@ -1,0 +1,146 @@
+name: test-v5-all-styles
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample_set:
+        description: "Run ALL 6 distinct channel visual worlds in parallel at once, OR pick a single world"
+        required: true
+        type: choice
+        default: "all_6_channels"
+        options:
+          - all_6_channels
+          - magnates_crimson
+          - wealth_emerald
+          - vintage_dossier
+          - noir_3d_archive
+          - tactical_atlas
+          - editorial_cinema
+      custom_topic:
+        description: "Leave 'auto' so AI invents a unique topic per channel, OR enter a custom topic (for single-world run)"
+        required: true
+        default: "auto"
+      language:
+        description: "Narration language (en = English, si = Sinhala)"
+        required: true
+        type: choice
+        default: "en"
+        options:
+          - en
+          - si
+
+jobs:
+  plan-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        run: |
+          if [ "${{ inputs.sample_set }}" = "all_6_channels" ]; then
+            echo 'matrix=["magnates_crimson","wealth_emerald","vintage_dossier","noir_3d_archive","tactical_atlas","editorial_cinema"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["${{ inputs.sample_set }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  render-channel-sample:
+    needs: plan-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        world: ${{ fromJson(needs.plan-matrix.outputs.matrix) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Cache Piper TTS neural voice
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v5-piper-ryan-high-v1
+
+      - name: Cache historical GeoJSON basemaps
+        uses: actions/cache@v4
+        with:
+          path: .cache/basemaps
+          key: v5-basemaps-v1
+
+      - name: Install Python, FFmpeg, Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion
+          npm ci || npm install
+
+      - name: Run V5 Dynamic AI Director + 4-Tier Real Photo Hunter + World Audio Mix
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          TOPIC="${{ inputs.custom_topic }}"
+          if [ "${{ inputs.sample_set }}" = "all_6_channels" ]; then
+            TOPIC="auto"
+          fi
+          python -u engine/v5/run_v5_pipeline.py \
+            --world "${{ matrix.world }}" \
+            --topic "$TOPIC" \
+            --language "${{ inputs.language }}" \
+            --beats 6
+
+      - name: Typecheck Remotion V5
+        run: |
+          cd remotion
+          npx tsc --noEmit
+
+      - name: Render V5Doc 1080p 24fps and encode compact MP4
+        run: |
+          mkdir -p out
+          cd remotion
+          npx remotion render src/v5/index.ts V5Doc "../out/v5_${{ matrix.world }}_raw.mp4" \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=2 \
+            --gl=angle
+          cd ..
+
+          ffmpeg -nostdin -y -v error -i "out/v5_${{ matrix.world }}_raw.mp4" \
+            -c:v libx264 -crf 23 -maxrate 4200k -bufsize 8400k -preset medium -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -movflags +faststart \
+            "out/sample_${{ matrix.world }}.mp4"
+
+          ls -lh "out/sample_${{ matrix.world }}.mp4"
+
+      - name: Generate 4x3 Contact Sheet
+        run: |
+          python -u engine/v5/contact_sheets.py "out/sample_${{ matrix.world }}.mp4" "out/sheet_${{ matrix.world }}.jpg"
+
+      - name: Upload Channel Sample MP4 + Contact Sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: channel-sample-${{ matrix.world }}
+          path: |
+            out/sample_${{ matrix.world }}.mp4
+            out/sheet_${{ matrix.world }}.jpg
+          retention-days: 7
