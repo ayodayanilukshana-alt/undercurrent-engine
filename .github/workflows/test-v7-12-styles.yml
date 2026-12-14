@@ -1,0 +1,163 @@
+name: test-v7-12-styles
+
+on:
+  workflow_dispatch:
+    inputs:
+      selection:
+        description: "Render ALL 12 radically distinct styles at once, or all channels from db/channels.seed.json"
+        required: true
+        type: choice
+        default: "all_12_styles"
+        options:
+          - all_12_styles
+          - all_channels
+          - batch_1_6
+          - batch_7_12
+      single_style:
+        description: "Optional: test ONE specific style (leave blank to run selection above)"
+        required: false
+        type: choice
+        default: ""
+        options:
+          - ""
+          - whiteboard_sketch
+          - kinetic_motion
+          - vector_character
+          - cinema_doc_broll
+          - isometric_3d
+          - dark_mood_edit
+          - comic_manga
+          - map_timeline
+          - ui_walkthrough
+          - tactile_stopmotion
+          - retention_memecut
+          - cozy_lofi
+      beats:
+        description: "Number of fast visual beats per video (12 beats ~ 38s, ~3.0s avg beat)"
+        required: true
+        default: "12"
+      custom_topic:
+        description: "Leave 'auto' so AI invents a unique topic per style/channel, or type a custom topic"
+        required: true
+        default: "auto"
+
+jobs:
+  plan-styles:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: pick
+        env:
+          PYTHONPATH: "."
+        run: |
+          MAT=$(python engine/v7/run_v7.py --emit-matrix "${{ inputs.selection }}" --single-style "${{ inputs.single_style }}")
+          echo "Resolved V7 matrix: $MAT"
+          echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
+
+  render-style:
+    needs: plan-styles
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        job: ${{ fromJson(needs.plan-styles.outputs.matrix) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Cache Piper TTS neural voice
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v7-piper-ryan-high-v1
+
+      - name: Cache historical GeoJSON basemaps
+        uses: actions/cache@v4
+        with:
+          path: .cache/basemaps
+          key: v7-basemaps-v1
+
+      - name: Install Python, FFmpeg, Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion
+          npm ci || npm install
+
+      - name: Build V7 Style Episode (Dynamic AI Showrunner + 4-Tier Real Photos + Map + TTS + -14 LUFS Mix)
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          TOPIC="${{ inputs.custom_topic }}"
+          if [ -z "${{ inputs.single_style }}" ]; then
+            TOPIC="auto"
+          fi
+          python -u engine/v7/run_v7.py \
+            --style "${{ matrix.job.style_id }}" \
+            --channel "${{ matrix.job.channel_slug }}" \
+            --beats "${{ inputs.beats }}" \
+            --topic "$TOPIC"
+
+      - name: Typecheck Remotion V7
+        run: |
+          cd remotion
+          npx tsc --noEmit
+
+      - name: Render V7Doc 1080p 24fps and encode compact crisp MP4
+        run: |
+          mkdir -p out
+          cd remotion
+          npx remotion render src/v7/index.ts V7Doc "../out/v7_${{ matrix.job.job_key }}_raw.mp4" \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=2 \
+            --gl=angle
+          cd ..
+
+          ffmpeg -nostdin -y -v error -i "out/v7_${{ matrix.job.job_key }}_raw.mp4" \
+            -c:v libx264 -crf 23 -maxrate 4200k -bufsize 8400k -preset medium -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -movflags +faststart \
+            "out/v7_${{ matrix.job.job_key }}.mp4"
+
+          ls -lh "out/v7_${{ matrix.job.job_key }}.mp4"
+
+      - name: Generate 4x3 Contact Sheet & Automated Non-Blank Visual Verification
+        run: |
+          python -u engine/v7/run_v7.py --verify-sheet "out/v7_${{ matrix.job.job_key }}.mp4" "out/sheet_${{ matrix.job.job_key }}.jpg"
+
+      - name: Upload Style Sample MP4 + Contact Sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: v7-style-${{ matrix.job.job_key }}
+          path: |
+            out/v7_${{ matrix.job.job_key }}.mp4
+            out/sheet_${{ matrix.job.job_key }}.jpg
+          retention-days: 7

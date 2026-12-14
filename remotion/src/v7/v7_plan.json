@@ -1,0 +1,36 @@
+{
+  "fps": 24,
+  "durationInFrames": 120,
+  "durationSeconds": 5.0,
+  "topic": "Placeholder",
+  "channel_slug": "sample",
+  "channel_name": "Sample",
+  "language": "en",
+  "audioFile": "v7/mix.wav",
+  "style": {
+    "id": "whiteboard_sketch",
+    "label": "Whiteboard / Sketch Animation",
+    "bg": "#fafaf6",
+    "bg2": "#f1f5f9",
+    "surface": "#ffffff",
+    "text": "#1e293b",
+    "muted": "#475569",
+    "accent": "#e11d48",
+    "accentRgb": "225,29,72",
+    "accent2": "#2563eb",
+    "ink": "#1e293b",
+    "audioBed": "editorial_warm"
+  },
+  "beats": [
+    {
+      "id": "b00",
+      "role": "hook",
+      "start_s": 0.0,
+      "end_s": 5.0,
+      "transition": "hard_cut",
+      "headline": "UNDERCURRENT V7",
+      "subtext": "12 Radically Distinct Visual Styles",
+      "caption": "12 styles ready"
+    }
+  ]
+}
