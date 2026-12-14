@@ -129,7 +129,8 @@ export const WorldWhiteboard: React.FC = () => {
     handOp *= interpolate(cz, [0.42, 0.55], [0, 1], clamp);
   }
 
-  const fadeOut = interpolate(s, [Math.max(0.5, totalS - 0.55), totalS], [0, 1], clamp);
+  const fadeStart = Math.max(0, totalS - 0.55);
+  const fadeOut = interpolate(s, [fadeStart, Math.max(fadeStart + 0.05, totalS)], [0, 1], clamp);
 
   return (
     <AbsoluteFill style={{ background: theme.boardBg, overflow: "hidden" }}>
@@ -175,7 +176,8 @@ export const WorldWhiteboard: React.FC = () => {
         >
           {allStrokes.map((st, idx) => {
             if (s < st.tStart || st.color === "rgba(0,0,0,0)") return null;
-            const prog = interpolate(s, [st.tStart, st.tEnd], [0, 1], clamp);
+            const safeEnd = Math.max(st.tStart + 0.008, st.tEnd);
+            const prog = interpolate(s, [st.tStart, safeEnd], [0, 1], clamp);
             return (
               <path
                 key={idx}

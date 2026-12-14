@@ -161,21 +161,27 @@ export function scheduleStrokes(
     }
     return l;
   });
-  const totalLen = lens.reduce((a, b) => a + b, 0);
+  const totalLen = Math.max(1, lens.reduce((a, b) => a + b, 0));
   const span = Math.max(0.25, t1 - t0);
+  const rawDurs = lens.map((l) => Math.max(0.015, (l / totalLen) * span));
+  const rawSum = rawDurs.reduce((a, b) => a + b, 0);
+  const scale = span / rawSum;
+
   const out: TimedStroke[] = [];
   let cursor = t0;
   for (let i = 0; i < raw.length; i++) {
-    const dur = Math.max(0.06, (lens[i] / totalLen) * span);
+    const dur = Math.max(0.008, rawDurs[i] * scale);
+    const tStart = cursor;
+    const tEnd = i === raw.length - 1 ? Math.max(tStart + 0.008, t0 + span) : tStart + dur;
     out.push({
       points: raw[i].points,
-      tStart: cursor,
-      tEnd: Math.min(t1, cursor + dur),
+      tStart,
+      tEnd,
       color: raw[i].color,
       width: raw[i].width,
       fill: raw[i].fill,
     });
-    cursor += dur;
+    cursor = tEnd;
   }
   return out;
 }
