@@ -1,0 +1,53 @@
+{
+  "fps": 24,
+  "durationInFrames": 120,
+  "durationSeconds": 5.0,
+  "topic": "Sample Whiteboard",
+  "channel_name": "Whiteboard Studio",
+  "language": "en",
+  "theme": {
+    "id": "classic_rsa",
+    "name": "Classic RSA Whiteboard",
+    "boardBg": "#faf9f5",
+    "ink": "#1a1f28",
+    "inkSoft": "#475569",
+    "accent": "#d62828",
+    "accent2": "#1d4ed8",
+    "highlighter": "rgba(253, 224, 71, 0.58)",
+    "paperTint": "#f5f3ec"
+  },
+  "audioFile": "v8/mix.wav",
+  "boardSize": {
+    "width": 6800,
+    "height": 4200
+  },
+  "camera": [
+    {
+      "t": 0,
+      "x": 1100,
+      "y": 700,
+      "z": 1,
+      "r": 0
+    },
+    {
+      "t": 5,
+      "x": 1100,
+      "y": 700,
+      "z": 1.04,
+      "r": 0
+    }
+  ],
+  "beats": [
+    {
+      "id": "b0",
+      "composition": "center_metaphor",
+      "x": 1100,
+      "y": 700,
+      "start_s": 0,
+      "end_s": 5,
+      "title": "WHY IDEAS STICK",
+      "icon": "lightbulb",
+      "subtitle": "Hand-drawn visual storytelling."
+    }
+  ]
+}

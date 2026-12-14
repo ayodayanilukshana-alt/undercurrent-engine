@@ -1,0 +1,118 @@
+name: test-v8-whiteboard
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Any topic (or type 'calibrated' for the exact Compounding Illusion flagship showcase)"
+        required: true
+        default: "Why Your Brain Falls for the Compounding Illusion (The 1% Rule)"
+      theme:
+        description: "Whiteboard paper & marker palette"
+        required: true
+        type: choice
+        default: "classic_rsa"
+        options:
+          - classic_rsa
+          - warm_sketchbook
+          - studio_cobalt
+      language:
+        description: "Narration & handwriting language"
+        required: true
+        type: choice
+        default: "en"
+        options:
+          - en
+          - si
+      beats:
+        description: "Number of mural beats (10 beats ~ 50s + RSA Animate zoom-out finale)"
+        required: true
+        default: "10"
+
+jobs:
+  render-whiteboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Cache Piper TTS neural voice
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v8-piper-ryan-high-v1
+
+      - name: Install Python, FFmpeg, Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion
+          npm ci || npm install
+
+      - name: Build Flagship V8 Whiteboard (AI Director + Pexels-to-Ink-Sketch + Marker Foley + Acoustic Mix)
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          python -u engine/v8_whiteboard/run_whiteboard.py \
+            --topic "${{ inputs.topic }}" \
+            --theme "${{ inputs.theme }}" \
+            --language "${{ inputs.language }}" \
+            --beats "${{ inputs.beats }}"
+
+      - name: Typecheck Remotion V8 Whiteboard
+        run: |
+          cd remotion
+          npx tsc --noEmit
+
+      - name: Render V8Whiteboard 1080p 24fps and encode crisp compact MP4
+        run: |
+          mkdir -p out
+          cd remotion
+          npx remotion render src/v8_whiteboard/index.ts V8Whiteboard ../out/v8_wb_raw.mp4 \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=4 \
+            --gl=angle
+          cd ..
+
+          ffmpeg -nostdin -y -v error -i out/v8_wb_raw.mp4 \
+            -c:v libx264 -crf 23 -maxrate 4000k -bufsize 8000k -preset medium -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -movflags +faststart \
+            out/v8_whiteboard_flagship.mp4
+
+          ls -lh out/v8_whiteboard_flagship.mp4
+
+      - name: Generate 4x3 Contact Sheet & Visual Check
+        run: |
+          python -u engine/v8_whiteboard/run_whiteboard.py --verify-sheet out/v8_whiteboard_flagship.mp4 out/v8_whiteboard_sheet.jpg
+
+      - name: Upload Flagship Whiteboard MP4 + Contact Sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-whiteboard-flagship
+          path: |
+            out/v8_whiteboard_flagship.mp4
+            out/v8_whiteboard_sheet.jpg
+          retention-days: 7
