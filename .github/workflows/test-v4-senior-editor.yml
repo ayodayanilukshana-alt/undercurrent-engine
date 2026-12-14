@@ -1,0 +1,133 @@
+name: test-v4-senior-editor
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Documentary topic (any historical, crime, engineering, or geopolitics story)"
+        required: true
+        default: "How the 1925 Eiffel Tower Scrap Metal Scam Fooled Paris"
+      look:
+        description: "Channel Visual World Look"
+        required: true
+        type: choice
+        default: "vintage_dossier"
+        options:
+          - vintage_dossier
+          - noir_3d_archive
+          - tactical_atlas
+          - editorial_cinema
+      era_year:
+        description: "Historical era year for real basemap borders (1700-2010)"
+        required: true
+        default: "1925"
+      mode:
+        description: "calibrated_showcase (exact Eiffel calibration) OR ai_generated (RelayModels AI for any topic)"
+        required: true
+        type: choice
+        default: "calibrated_showcase"
+        options:
+          - calibrated_showcase
+          - ai_generated
+
+jobs:
+  build-and-render-v4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Cache Piper TTS neural voice model
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v4-piper-ryan-high-v1
+
+      - name: Cache historical GeoJSON basemaps
+        uses: actions/cache@v4
+        with:
+          path: .cache/basemaps
+          key: v4-basemaps-v1
+
+      - name: Install Python, FFmpeg, Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion
+          npm ci || npm install
+
+      - name: Build V4 Senior-Editor Project (6 distinct prints + era map + TTS + Zero-Collision World + -14 LUFS mix)
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -u engine/v4/run_v4_pipeline.py \
+            --topic "${{ inputs.topic }}" \
+            --look "${{ inputs.look }}" \
+            --era-year "${{ inputs.era_year }}" \
+            --mode "${{ inputs.mode }}"
+
+      - name: Typecheck Remotion V4 project
+        run: |
+          cd remotion
+          npx tsc --noEmit
+
+      - name: Render V4Doc (1920x1080 24fps) and encode compact high-crisp MP4
+        run: |
+          mkdir -p out
+          START_TS=$(date +%s)
+          cd remotion
+          npx remotion render src/v4/index.ts V4Doc ../out/v4_raw.mp4 \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=2 \
+            --gl=angle
+          cd ..
+          END_TS=$(date +%s)
+          ELAPSED=$((END_TS - START_TS))
+          echo "Remotion raw render time: ${ELAPSED}s"
+
+          ffmpeg -nostdin -y -v error -i out/v4_raw.mp4 \
+            -c:v libx264 -crf 23 -maxrate 4200k -bufsize 8400k -preset medium -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -movflags +faststart \
+            out/v4_senior_editor.mp4
+
+          ls -lh out/v4_senior_editor.mp4
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/v4_senior_editor.mp4
+
+      - name: Generate 4x3 timestamped visual QC contact sheet
+        run: |
+          python -u engine/v4/contact_sheets.py out/v4_senior_editor.mp4 out/v4_contact_sheet.jpg
+
+      - name: Upload V4 Senior-Editor MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-senior-editor-video
+          path: out/v4_senior_editor.mp4
+          retention-days: 7
+
+      - name: Upload V4 Contact Sheet JPG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-contact-sheet
+          path: out/v4_contact_sheet.jpg
+          retention-days: 7
