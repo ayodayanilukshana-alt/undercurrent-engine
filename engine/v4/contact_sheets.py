@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Render a 4x3 timestamped approval contact sheet from an MP4 for rapid visual QC."""
 from __future__ import annotations
-import argparse, glob, os, subprocess, tempfile
+import argparse, glob, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
 from engine.v4.mix_v4 import probe_duration
 
 

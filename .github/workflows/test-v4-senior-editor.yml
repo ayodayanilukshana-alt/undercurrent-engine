@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 25
     env:
       PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
