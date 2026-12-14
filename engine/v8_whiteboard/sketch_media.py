@@ -146,6 +146,44 @@ def _dl_image(url: str, raw_path: str, seen_hashes: set[str]) -> bool:
     return False
 
 
+def _search_pixabay(q: str) -> list[dict]:
+    key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not key:
+        return []
+    out = []
+    for itype in ("photo", "illustration"):
+        params = urllib.parse.urlencode({
+            "key": key,
+            "q": q,
+            "image_type": itype,
+            "orientation": "horizontal",
+            "per_page": "8",
+            "safesearch": "true",
+        })
+        data = _get_json(f"https://pixabay.com/api/?{params}")
+        for hit in (data or {}).get("hits") or []:
+            url = hit.get("largeImageURL") or hit.get("webformatURL")
+            if url:
+                out.append({"url": url, "source": f"pixabay:{itype}", "photographer": hit.get("user", "Pixabay")})
+        if out:
+            break
+    return out
+
+
+def _search_unsplash(q: str) -> list[dict]:
+    key = os.environ.get("UNSPLASH_ACCESS_KEY", "").strip()
+    if not key:
+        return []
+    params = urllib.parse.urlencode({"query": q, "per_page": "6", "orientation": "landscape"})
+    data = _get_json(f"https://api.unsplash.com/search/photos?{params}", headers={"Authorization": f"Client-ID {key}", "Accept-Version": "v1"})
+    out = []
+    for res in (data or {}).get("results") or []:
+        url = (res.get("urls") or {}).get("regular")
+        if url:
+            out.append({"url": url, "source": "unsplash", "photographer": ((res.get("user") or {}).get("name") or "Unsplash")})
+    return out
+
+
 def _search_pexels(q: str) -> list[dict]:
     key = os.environ.get("PEXELS_API_KEY", "").strip()
     if not key:
@@ -190,8 +228,8 @@ def hunt_sketch_assets(queries: list[dict], pub_dir: str, offline_only: bool = F
     seen_urls: set[str] = set()
     seen_hashes: set[str] = set()
     out: dict[str, dict] = {}
-    pexels_key_set = bool(os.environ.get("PEXELS_API_KEY", "").strip())
-    print(f"[v8/media] hunting {len(queries)} sketch visuals (PEXELS_API_KEY={'SET' if pexels_key_set else 'not set -> using Wikipedia/Openverse'})", flush=True)
+    active_keys = [k for k in ("PIXABAY_API_KEY", "UNSPLASH_ACCESS_KEY", "PEXELS_API_KEY") if os.environ.get(k, "").strip()]
+    print(f"[v8/media] hunting {len(queries)} sketch visuals (keys={active_keys or ['none -> Wikipedia/Openverse free fallback']})", flush=True)
 
     for idx, qi in enumerate(queries):
         slot = str(qi.get("slot") or f"sk{idx + 1}")
@@ -209,7 +247,7 @@ def hunt_sketch_assets(queries: list[dict], pub_dir: str, offline_only: bool = F
             for vq in variants:
                 if chosen:
                     break
-                pool = _search_pexels(vq) + _search_wiki(vq) + _search_openverse(vq)
+                pool = _search_pixabay(vq) + _search_unsplash(vq) + _search_pexels(vq) + _search_wiki(vq) + _search_openverse(vq)
                 for c in pool:
                     if c["url"] in seen_urls:
                         continue
