@@ -772,10 +772,11 @@ export const TowerSchematic: React.FC<{
 }> = ({ x, y, t0, tHighlight, label = "7,300 TONS OF IRON", statText = "1889 · PARIS", scale = 1 }) => {
   const { f, fr } = useSec();
   const L = useLook();
-  if (f < fr(t0)) return null;
   const draw1 = useProg(t0, 0.9, ease);
   const draw2 = useProg(t0 + 0.4, 0.9, ease);
-  const hl = tHighlight !== undefined ? useProg(tHighlight, 0.55, ease) : 0;
+  const hlRaw = useProg(tHighlight ?? t0 + 9999, 0.55, ease);
+  const hl = tHighlight !== undefined ? hlRaw : 0;
+  if (f < fr(t0)) return null;
 
   return (
     <div
@@ -942,9 +943,9 @@ export const MoneyLedger: React.FC<{
 }> = ({ x, y, t0, tRollEnd, eyebrow, from, to, unit, sublabel, stampText, tStamp }) => {
   const { f, fr, fps } = useSec();
   const L = useLook();
+  const barP = useProg(t0 + 0.15, Math.max(0.4, tRollEnd - t0), ease);
   if (f < fr(t0)) return null;
   const p = spring({ frame: f - fr(t0), fps, config: L.motion.printIn });
-  const barP = useProg(t0 + 0.15, Math.max(0.4, tRollEnd - t0), ease);
 
   return (
     <div
