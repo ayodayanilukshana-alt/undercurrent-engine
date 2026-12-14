@@ -12,7 +12,7 @@ from engine.v5.make_map_v5 import project_map
 from engine.v5.make_sfx_v5 import generate_sfx_v5
 from engine.v5.media_hunter import ensure_v5_fonts, hunt_real_photos
 from engine.v5.mix_v5 import mix_v5_audio, probe_duration, trim_voice_pauses
-from engine.v5.dynamic_director import compile_v5_plan_and_timeline, generate_dynamic_storyboard
+from engine.v5.dynamic_director import WORLD_AUDIO_BED, compile_v5_plan_and_timeline, generate_dynamic_storyboard
 
 SR = 48000
 PIPER_MODEL_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high/en_US-ryan-high.onnx"
