@@ -49,5 +49,18 @@
       "icon": "lightbulb",
       "subtitle": "Hand-drawn visual storytelling."
     }
-  ]
+  ],
+  "thumbnail": {
+    "archetype": "hero_arrow_secret",
+    "eyebrow": "THE HIDDEN TRUTH",
+    "hook_line1": "WHY IDEAS",
+    "hook_line2": "REALLY STICK",
+    "accent_word": "37.78X",
+    "stat_badge": "37.78X",
+    "left_label": "MYTH",
+    "right_label": "REALITY",
+    "stamp_text": "EXPOSED",
+    "hero_icon": "lightbulb",
+    "secondary_icon": "coins"
+  }
 }

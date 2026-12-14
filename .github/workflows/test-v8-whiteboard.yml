@@ -3,19 +3,36 @@ name: test-v8-whiteboard
 on:
   workflow_dispatch:
     inputs:
-      topic:
-        description: "Any topic (or type 'calibrated' for the exact Compounding Illusion flagship showcase)"
-        required: true
-        default: "Why Your Brain Falls for the Compounding Illusion (The 1% Rule)"
-      theme:
-        description: "Whiteboard paper & marker palette"
+      batch_mode:
+        description: "Run 3 completely distinct Whiteboard Videos + 3 High-CTR Thumbnails in parallel, OR 1 single video"
         required: true
         type: choice
-        default: "classic_rsa"
+        default: "3_distinct_videos"
         options:
+          - 3_distinct_videos
+          - single_video
+      topic:
+        description: "For '3_distinct_videos': keep 'calibrated' (or 'ai_dynamic' for 3 fresh AI topics). For 'single_video': enter any topic!"
+        required: true
+        default: "calibrated"
+      theme:
+        description: "For 'single_video': choose whiteboard palette ('auto' rotates themes automatically across the 3 videos)"
+        required: true
+        type: choice
+        default: "auto"
+        options:
+          - auto
           - classic_rsa
           - warm_sketchbook
           - studio_cobalt
+      length:
+        description: "Video length ('sample_75s' = fast ~75s preview, 'full_8min' = full 8-min documentary)"
+        required: true
+        type: choice
+        default: "sample_75s"
+        options:
+          - sample_75s
+          - full_8min
       language:
         description: "Narration & handwriting language"
         required: true
@@ -24,15 +41,34 @@ on:
         options:
           - en
           - si
-      beats:
-        description: "Number of mural beats (10 beats ~ 50s + RSA Animate zoom-out finale)"
-        required: true
-        default: "10"
 
 jobs:
-  render-whiteboard:
+  plan-batch:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: pick
+        env:
+          PYTHONPATH: "."
+        run: |
+          MAT=$(python engine/v8_whiteboard/run_whiteboard.py --emit-matrix "${{ inputs.batch_mode }}")
+          echo "Resolved V8.1 matrix: $MAT"
+          echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
+
+  render-whiteboard:
+    needs: plan-batch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        job: ${{ fromJson(needs.plan-batch.outputs.matrix) }}
     env:
       PYTHONUNBUFFERED: "1"
       PYTHONPATH: "."
@@ -68,7 +104,7 @@ jobs:
           cd remotion
           npm ci || npm install
 
-      - name: Build Flagship V8 Whiteboard (AI Director + Pexels-to-Ink-Sketch + Marker Foley + Acoustic Mix)
+      - name: Build Whiteboard Episode + High-CTR Thumbnail Plan
         env:
           RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -76,22 +112,32 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: |
+          THEME="${{ inputs.theme }}"
+          if [ "${{ inputs.batch_mode }}" = "3_distinct_videos" ]; then
+            THEME="${{ matrix.job.theme_id }}"
+          fi
           python -u engine/v8_whiteboard/run_whiteboard.py \
             --topic "${{ inputs.topic }}" \
-            --theme "${{ inputs.theme }}" \
+            --theme "$THEME" \
             --language "${{ inputs.language }}" \
-            --beats "${{ inputs.beats }}"
+            --slot-index "${{ matrix.job.slot_index }}" \
+            --length "${{ inputs.length }}"
 
-      - name: Typecheck Remotion V8 Whiteboard
+      - name: Typecheck Remotion V8.1
         run: |
           cd remotion
           npx tsc --noEmit
 
-      - name: Render V8Whiteboard 1080p 24fps and encode crisp compact MP4
+      - name: Render 1280x720 High-CTR Thumbnail + 1080p 24fps Whiteboard Video
         run: |
           mkdir -p out
           cd remotion
-          npx remotion render src/v8_whiteboard/index.ts V8Whiteboard ../out/v8_wb_raw.mp4 \
+          # 1. Render 1280x720 High-CTR YouTube Thumbnail PNG!
+          npx remotion still src/v8_whiteboard/index.ts V8Thumbnail "../out/thumb_${{ matrix.job.id }}.png" \
+            --gl=angle
+
+          # 2. Render 1920x1080 24fps Whiteboard Animation Video
+          npx remotion render src/v8_whiteboard/index.ts V8Whiteboard "../out/v8_${{ matrix.job.id }}_raw.mp4" \
             --codec=h264 \
             --crf=18 \
             --pixel-format=yuv420p \
@@ -99,22 +145,23 @@ jobs:
             --gl=angle
           cd ..
 
-          ffmpeg -nostdin -y -v error -i out/v8_wb_raw.mp4 \
+          ffmpeg -nostdin -y -v error -i "out/v8_${{ matrix.job.id }}_raw.mp4" \
             -c:v libx264 -crf 23 -maxrate 4000k -bufsize 8000k -preset medium -pix_fmt yuv420p \
             -c:a aac -b:a 192k -movflags +faststart \
-            out/v8_whiteboard_flagship.mp4
+            "out/v8_${{ matrix.job.id }}.mp4"
 
-          ls -lh out/v8_whiteboard_flagship.mp4
+          ls -lh "out/thumb_${{ matrix.job.id }}.png" "out/v8_${{ matrix.job.id }}.mp4"
 
-      - name: Generate 4x3 Contact Sheet & Visual Check
+      - name: Generate 4x3 Contact Sheet
         run: |
-          python -u engine/v8_whiteboard/run_whiteboard.py --verify-sheet out/v8_whiteboard_flagship.mp4 out/v8_whiteboard_sheet.jpg
+          python -u engine/v8_whiteboard/run_whiteboard.py --verify-sheet "out/v8_${{ matrix.job.id }}.mp4" "out/sheet_${{ matrix.job.id }}.jpg"
 
-      - name: Upload Flagship Whiteboard MP4 + Contact Sheet
+      - name: Upload Whiteboard Video + High-CTR Thumbnail + Contact Sheet
         uses: actions/upload-artifact@v4
         with:
-          name: v8-whiteboard-flagship
+          name: v8-whiteboard-${{ matrix.job.id }}
           path: |
-            out/v8_whiteboard_flagship.mp4
-            out/v8_whiteboard_sheet.jpg
+            out/v8_${{ matrix.job.id }}.mp4
+            out/thumb_${{ matrix.job.id }}.png
+            out/sheet_${{ matrix.job.id }}.jpg
           retention-days: 7

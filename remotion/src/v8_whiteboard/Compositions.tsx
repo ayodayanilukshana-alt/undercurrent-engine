@@ -1,7 +1,4 @@
-// UNDERCURRENT V8 — 10 Radically Varied Whiteboard / Sketch Spatial Compositions
-// NO repeated PowerPoint boxes! Every beat has its own organic hand-drawn spatial structure
-// on ONE continuous infinite whiteboard canvas, with every stroke traced by MarkerHand.
-
+// UNDERCURRENT V8.1 — 10 Radically Varied Whiteboard / Sketch Spatial Compositions
 import React from "react";
 import { Img, interpolate, staticFile } from "remotion";
 import { V8Theme, WhiteboardBeat } from "./types";
@@ -11,7 +8,6 @@ import {
   roughArrow,
   roughEllipse,
   roughLine,
-  roughQuad,
   roughRect,
   scheduleStrokes,
   transformStrokes,
@@ -64,7 +60,6 @@ function customStrokesToRaw(
   return out;
 }
 
-/** Build ALL timed ink strokes for ONE beat so MarkerHand physically draws them! */
 export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: number): TimedStroke[] {
   const { x, y, start_s, end_s, composition } = beat;
   const raw: { points: Pt[]; color: string; width: number }[] = [];
@@ -72,42 +67,33 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
   const drawEnd = Math.max(drawStart + 0.6, end_s - 0.35);
 
   if (composition === "big_picture_pullback") {
-    // Final RSA Animate zoom-out: draw one bold victory circle + underline around final takeaway!
     raw.push({ points: roughLine(x - 420, y + 60, x + 420, y + 54, seed + 1, 5), color: theme.accent, width: 9 });
     raw.push({ points: roughEllipse(x, y, 520, 150, seed + 2, 0.04), color: theme.accent, width: 7.5 });
     return scheduleStrokes(raw, drawStart, Math.min(drawEnd, drawStart + 1.8));
   }
 
   if (composition === "center_metaphor") {
-    // Big hand-drawn centerpiece (custom AI doodle OR rich library icon) + radiating curved arrows!
     const custom = customStrokesToRaw(beat, x, y + 30, 380, theme);
     if (custom.length >= 2) {
       raw.push(...custom);
     } else {
       raw.push(...iconToRawStrokes(beat.icon || "lightbulb", x, y + 30, 360, theme, 6.2));
     }
-    // Radiating curved arrows pointing to surrounding handwritten labels
     const a1 = roughArrow([x - 210, y - 40], [x - 350, y - 120], [x - 460, y - 80], seed + 10, 20);
     const a2 = roughArrow([x + 210, y - 40], [x + 350, y - 120], [x + 460, y - 80], seed + 20, 20);
     raw.push({ points: a1[0], color: theme.accent, width: 4.8 }, { points: a1[1], color: theme.accent, width: 4.8 });
     raw.push({ points: a2[0], color: theme.accent2, width: 4.8 }, { points: a2[1], color: theme.accent2, width: 4.8 });
-    // Sketchy underline under title
     raw.push({ points: roughLine(x - 360, y - 275, x + 360, y - 278, seed + 30, 3.5), color: theme.accent, width: 6 });
   } else if (composition === "character_scene") {
-    // Two expressive hand-drawn characters interacting with speech bubbles + central prop!
     const moodIcon =
       beat.character_mood === "aha" ? "person_aha" : beat.character_mood === "curious" ? "person_curious" : "person_explain";
     raw.push(...iconToRawStrokes(moodIcon, x - 440, y + 95, 340, theme, 6.0));
-    // Left speech bubble
     raw.push({ points: roughEllipse(x - 240, y - 175, 290, 95, seed + 4, 0.045), color: theme.ink, width: 4.8 });
     raw.push({ points: roughLine(x - 360, y - 92, x - 395, y - 42, seed + 5, 2), color: theme.ink, width: 4.5 });
-    // Center/Right concept icon or second character
     raw.push(...iconToRawStrokes(beat.icon || "gears", x + 330, y + 70, 320, theme, 5.8));
-    // Connecting curved thought arrow
     const arr = roughArrow([x - 220, y + 40], [x + 40, y - 60], [x + 145, y + 25], seed + 8, 22);
     raw.push({ points: arr[0], color: theme.accent, width: 5 }, { points: arr[1], color: theme.accent, width: 5 });
   } else if (composition === "sketch_strip_3") {
-    // 3 progressive hand-drawn comic strip panels (Step 1 -> Step 2 -> Step 3)
     const steps = (beat.steps && beat.steps.length >= 2 ? beat.steps : [
       { icon: beat.icon || "clock", label: "STEP 1" },
       { icon: beat.icon2 || "gears", label: "STEP 2" },
@@ -125,7 +111,6 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
       }
     });
   } else if (composition === "ink_sketch_reveal") {
-    // Diagonal marker sketch-zig-zag path so MarkerHand physically sweeps across the real Pexels ink sketch as it appears!
     const bx = x - 480;
     const by = y - 245;
     const bw = 960;
@@ -139,13 +124,11 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
         sweepPts.push([bx + 40 + u * bw * 0.9, by + bh - 40 - (1 - u) * bh * 0.2]);
       }
     }
-    // Invisible guide stroke (width 0.1 transparent) for hand motion, then crisp hand-drawn sketchy border + callout arrow!
     raw.push({ points: sweepPts, color: "rgba(0,0,0,0)", width: 1 });
     const frame = roughRect(bx - 12, by - 12, bw + 24, bh + 24, seed + 55, 4.2);
     frame.forEach((pts) => raw.push({ points: pts, color: theme.ink, width: 5.2 }));
     raw.push({ points: roughLine(x - 320, y - 305, x + 320, y - 308, seed + 59, 3), color: theme.accent, width: 6 });
   } else if (composition === "cause_effect_flow") {
-    // Wide horizontal hand-sketched chain: Icon 1 -> Icon 2 -> Icon 3
     const steps = (beat.steps && beat.steps.length >= 2 ? beat.steps : [
       { icon: beat.icon || "brain", label: "CAUSE" },
       { icon: beat.icon2 || "gears", label: "MECHANISM" },
@@ -162,7 +145,6 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
       }
     });
   } else if (composition === "rough_graph") {
-    // Hand-sketched XY axis + marker-drawn bars + hand-drawn red circle around peak!
     const ax0 = x - 520;
     const ay0 = y + 250;
     const axW = 920;
@@ -187,7 +169,6 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
       const col = b.highlight ? theme.accent : theme.accent2;
       const rect = roughRect(bx, ay0 - h, bw, h, seed + 10 + i * 7, 3.0);
       rect.forEach((pts) => raw.push({ points: pts, color: col, width: 5.5 }));
-      // Diagonal hand-hatch shading inside each bar!
       for (let hh = 28; hh < h - 14; hh += 36) {
         raw.push({ points: roughLine(bx + 8, ay0 - hh, bx + bw - 8, ay0 - hh - 18, seed + i * 41 + hh, 1.5), color: col, width: 3.0 });
       }
@@ -196,21 +177,17 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
         peakY = ay0 - h - 20;
       }
     });
-    // Circle the peak with red marker!
     raw.push({ points: roughEllipse(peakX, peakY, 105, 58, seed + 99, 0.05), color: theme.accent, width: 6 });
   } else if (composition === "balance_compare") {
-    // Hand-drawn vertical split with sketchy balance beam + left vs right icons!
     raw.push({ points: roughLine(x, y - 240, x, y + 320, seed + 1, 5.5), color: theme.ink, width: 5.5 });
     raw.push(...iconToRawStrokes(beat.compare_left?.icon || beat.icon || "clock", x - 430, y - 80, 220, theme, 5.4));
     raw.push(...iconToRawStrokes(beat.compare_right?.icon || beat.icon2 || "rocket", x + 430, y - 80, 220, theme, 5.4));
     raw.push({ points: roughEllipse(x, y + 20, 56, 56, seed + 7, 0.06), color: theme.accent, width: 6 });
   } else if (composition === "brush_statement") {
-    // Bold full-board hand-lettered statement with double marker underlines + circled emphasis
     raw.push({ points: roughLine(x - 520, y + 125, x + 520, y + 118, seed + 1, 4.5), color: theme.accent, width: 8 });
     raw.push({ points: roughLine(x - 420, y + 148, x + 410, y + 142, seed + 2, 4.0), color: theme.accent2, width: 5.5 });
     raw.push(...iconToRawStrokes(beat.icon || "lightning", x, y - 240, 175, theme, 5.4));
   } else if (composition === "mind_map") {
-    // Central circled concept branching out to 4 hand-drawn spokes!
     raw.push({ points: roughEllipse(x, y + 20, 175, 115, seed + 1, 0.045), color: theme.accent, width: 6.5 });
     const spokes = (beat.spokes && beat.spokes.length >= 3 ? beat.spokes : [
       { icon: "brain", label: "IDEA A" },
@@ -234,7 +211,6 @@ export function buildBeatStrokes(beat: WhiteboardBeat, theme: V8Theme, seed: num
   return scheduleStrokes(raw, drawStart, drawEnd);
 }
 
-/** Word-by-word handwritten text reveal with translucent highlighter sweep on key words */
 const HandwrittenText: React.FC<{
   text: string;
   tStart: number;
@@ -307,7 +283,6 @@ const HandwrittenText: React.FC<{
   );
 };
 
-/** Renders the synchronized handwritten text + real Pexels Ink-Sketch artwork for ONE beat */
 export const BeatOverlay: React.FC<{
   beat: WhiteboardBeat;
   theme: V8Theme;
@@ -411,7 +386,6 @@ export const BeatOverlay: React.FC<{
         <div style={{ position: "absolute", left: 120, right: 120, top: 14 }}>
           <HandwrittenText text={beat.title} tStart={start_s + 0.12} dur={1.0} s={s} theme={theme} language={language} highlightWords={hl} fontSize={68} bold />
         </div>
-        {/* Real Pexels Photo converted to Pure-White Black-Ink Sketch (drawn via smooth diagonal clip-path!) */}
         {beat.asset?.sketchSrc ? (
           <div
             style={{
@@ -541,7 +515,6 @@ export const BeatOverlay: React.FC<{
     );
   }
 
-  // mind_map
   const spokes = (beat.spokes && beat.spokes.length >= 3 ? beat.spokes : [
     { icon: "brain", label: "FACTOR 1" },
     { icon: "coins", label: "FACTOR 2" },

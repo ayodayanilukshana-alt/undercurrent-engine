@@ -1,1 +1,1 @@
-"""UNDERCURRENT V8 — Flagship Whiteboard / Sketch Animation Studio."""
+"""UNDERCURRENT V8.1 — Whiteboard Multi-Video Diversity + High-CTR Thumbnail Studio."""

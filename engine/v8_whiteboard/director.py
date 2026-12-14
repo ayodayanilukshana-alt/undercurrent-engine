@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UNDERCURRENT V8 — Dynamic AI Whiteboard Storyboard Director & Infinite-Canvas Mural Compiler."""
+"""UNDERCURRENT V8.1 — Multi-Video Diversity Whiteboard Director, High-CTR Thumbnail Planner & 8-Min Expander."""
 from __future__ import annotations
 import json, os, random, re, urllib.request
 from typing import Any
@@ -44,7 +44,7 @@ AVAILABLE_ICONS = [
     "lightbulb", "brain", "clock", "money", "coins", "rocket", "scales", "globe",
     "gears", "magnifier", "chart_up", "chart_down", "lock", "hourglass", "mountain",
     "city", "factory", "book", "megaphone", "lightning", "trophy", "shield", "target",
-    "person_explain", "person_aha", "person_curious",
+    "spotlight_eye", "person_explain", "person_aha", "person_curious",
 ]
 
 COMPOSITIONS = [
@@ -52,110 +52,342 @@ COMPOSITIONS = [
     "cause_effect_flow", "rough_graph", "balance_compare", "brush_statement", "mind_map",
 ]
 
-CALIBRATED_FALLBACK = {
-    "topic": "Why Your Brain Falls for the Compounding Illusion (The 1% Rule)",
-    "beats": [
-        {
-            "composition": "center_metaphor",
-            "narration": "If someone offered you one million dollars today, or a single penny that doubles every day for thirty days, which would you pick?",
-            "title": "A PENNY OR A MILLION?",
-            "subtitle": "Most people grab the instant million—and lose ten million dollars.",
-            "highlight_words": ["PENNY", "MILLION", "lose"],
-            "icon": "coins",
-            "speech_left": "$1,000,000 NOW",
-            "speech_right": "$0.01 DOUBLED DAILY",
+# 3 Completely Distinct Episode Showcase Blueprints (different topics, openers, structures, themes, voices & thumbnails!)
+EPISODE_SHOWCASES: list[dict[str, Any]] = [
+    # EPISODE 1: Finance/Math Illusion — opens with `center_metaphor`, `split_vs_dilemma` thumbnail
+    {
+        "slot_id": "ep1_compounding",
+        "theme_id": "classic_rsa",
+        "voice": "Puck",
+        "topic": "Why Your Brain Falls for the Compounding Illusion (The 1% Rule)",
+        "thumbnail": {
+            "archetype": "split_vs_dilemma",
+            "eyebrow": "THE 30-DAY TEST",
+            "hook_line1": "$1,000,000 NOW",
+            "hook_line2": "OR ONE PENNY?",
+            "accent_word": "$5.36M?!",
+            "stat_badge": "$5.36M",
+            "left_label": "TRAP CHOICE",
+            "right_label": "THE 1% SECRET",
+            "stamp_text": "37.78X",
+            "hero_icon": "coins",
+            "secondary_icon": "money",
         },
-        {
-            "composition": "character_scene",
-            "narration": "Our brains evolved to think in straight lines, not exponential curves. After ten whole days of doubling, that penny is still just five dollars.",
-            "title": "LINEAR BRAINS",
-            "subtitle": "Day 10 looks completely disappointing—just $5.12.",
-            "highlight_words": ["LINEAR", "disappointing"],
-            "character_mood": "curious",
-            "speech_left": "Day 10... only $5?!",
-            "icon": "brain",
+        "beats": [
+            {
+                "composition": "center_metaphor",
+                "narration": "If someone offered you one million dollars today, or a single penny that doubles every day for thirty days, which would you pick?",
+                "title": "A PENNY OR A MILLION?",
+                "subtitle": "Most people grab the instant million—and lose over four million dollars.",
+                "highlight_words": ["PENNY", "MILLION", "lose"],
+                "icon": "coins",
+                "speech_left": "$1,000,000 NOW",
+                "speech_right": "$0.01 DOUBLED DAILY",
+            },
+            {
+                "composition": "character_scene",
+                "narration": "Our brains evolved to think in straight lines, not exponential curves. After ten whole days of doubling, that penny is still just five dollars.",
+                "title": "LINEAR BRAINS",
+                "subtitle": "Day 10 looks completely disappointing—just $5.12.",
+                "highlight_words": ["LINEAR", "disappointing"],
+                "character_mood": "curious",
+                "speech_left": "Day 10... only $5?!",
+                "icon": "brain",
+            },
+            {
+                "composition": "ink_sketch_reveal",
+                "narration": "Psychologists call this exponential growth bias. It is why people quit new habits, investments, and skills right before the curve bends upward.",
+                "title": "THE VALLEY OF DISAPPOINTMENT",
+                "subtitle": "Real progress hides silently beneath the surface before breaking through.",
+                "highlight_words": ["VALLEY", "silently"],
+                "photo_query": {"query": "person climbing mountain mist", "caption": "THE HIDDEN CLIMB"},
+                "reveal_color": True,
+            },
+            {
+                "composition": "rough_graph",
+                "narration": "Watch what happens in the final week. By day twenty you have five thousand dollars. By day thirty, that single penny explodes past five point three million.",
+                "title": "THE EXPLOSION HAPPENS LATE",
+                "highlight_words": ["EXPLOSION", "LATE"],
+                "bars": [
+                    {"label": "DAY 10", "value": 5, "display": "$5"},
+                    {"label": "DAY 20", "value": 5242, "display": "$5.2K"},
+                    {"label": "DAY 25", "value": 167772, "display": "$167K"},
+                    {"label": "DAY 30", "value": 5368709, "display": "$5.36M", "highlight": True},
+                ],
+                "metric_value": "$5.36M",
+                "metric_label": "FROM ONE PENNY",
+            },
+            {
+                "composition": "sketch_strip_3",
+                "narration": "The exact same math governs everyday habits. Improve by just one percent each day, and you end the year thirty-seven times better.",
+                "title": "THE 1% COMPOUNDING CHAIN",
+                "highlight_words": ["1%", "COMPOUNDING"],
+                "steps": [
+                    {"icon": "clock", "label": "TINY DAILY STEP", "sub": "+1% better today"},
+                    {"icon": "gears", "label": "SILENT MOMENTUM", "sub": "Habits stack"},
+                    {"icon": "rocket", "label": "37X BREAKOUT", "sub": "1.01^365 = 37.78"},
+                ],
+            },
+            {
+                "composition": "balance_compare",
+                "narration": "Meanwhile, drifting backwards by just one percent a day quietly shrinks your results down to almost zero within a single year.",
+                "title": "TWO OPPOSITE TRAJECTORIES",
+                "highlight_words": ["OPPOSITE"],
+                "compare_left": {"title": "-1% DAILY DRIFT", "icon": "chart_down", "points": ["0.99^365 = 0.03", "Invisible erosion"]},
+                "compare_right": {"title": "+1% DAILY GAIN", "icon": "chart_up", "points": ["1.01^365 = 37.78", "Unstoppable lift"]},
+            },
+            {
+                "composition": "cause_effect_flow",
+                "narration": "Think of an ice cube warming from twenty-five to thirty-one degrees. Nothing seems to happen—until thirty-two degrees unlocks a sudden phase shift.",
+                "title": "THE TIPPING POINT CHAIN",
+                "highlight_words": ["TIPPING", "POINT"],
+                "steps": [
+                    {"icon": "hourglass", "label": "SILENT STORAGE"},
+                    {"icon": "lightning", "label": "32° THRESHOLD"},
+                    {"icon": "trophy", "label": "VISIBLE BREAKTHROUGH"},
+                ],
+            },
+            {
+                "composition": "mind_map",
+                "narration": "This single principle quietly drives four massive areas of life: wealth, knowledge, health, and reputation—all rewarding patience over intensity.",
+                "title": "WHERE IT COMPOUNDS",
+                "spokes": [
+                    {"icon": "money", "label": "WEALTH"},
+                    {"icon": "book", "label": "KNOWLEDGE"},
+                    {"icon": "shield", "label": "HEALTH"},
+                    {"icon": "globe", "label": "REPUTATION"},
+                ],
+            },
+            {
+                "composition": "brush_statement",
+                "narration": "Intensity makes a great story for a weekend. Consistency quietly rewrites an entire decade.",
+                "title": "CONSISTENCY BEATS INTENSITY",
+                "subtitle": "Fall in love with the flat part of the curve.",
+                "highlight_words": ["CONSISTENCY", "BEATS"],
+                "icon": "lightning",
+            },
+            {
+                "composition": "big_picture_pullback",
+                "narration": "Step back and see the full board: small invisible choices today become the unmistakable breakthroughs of tomorrow.",
+                "title": "SMALL STEPS. MASSIVE CURVES.",
+                "subtitle": "The quiet math of compounding.",
+                "highlight_words": ["MASSIVE", "CURVES"],
+            },
+        ],
+    },
+
+    # EPISODE 2: Psychology Decision Trap — opens with `character_scene`, `hero_arrow_secret` thumbnail
+    {
+        "slot_id": "ep2_sunk_cost",
+        "theme_id": "warm_sketchbook",
+        "voice": "Charon",
+        "topic": "The Sunk Cost Trap: Why Smart People Keep Backing Bad Decisions",
+        "thumbnail": {
+            "archetype": "hero_arrow_secret",
+            "eyebrow": "PSYCHOLOGY TRAP",
+            "hook_line1": "WHY SMART PEOPLE",
+            "hook_line2": "NEVER WALK AWAY",
+            "accent_word": "SUNK COST",
+            "stat_badge": "84% TRAP",
+            "left_label": "PAST LOSS",
+            "right_label": "FUTURE VALUE",
+            "stamp_text": "BRAIN BIAS",
+            "hero_icon": "scales",
+            "secondary_icon": "lock",
+            "photo_query": {"query": "chess game decision thinking", "caption": "THE NEXT MOVE"},
         },
-        {
-            "composition": "ink_sketch_reveal",
-            "narration": "Psychologists call this exponential growth bias. It is why people quit new habits, investments, and skills right before the curve bends upward.",
-            "title": "THE VALLEY OF DISAPPOINTMENT",
-            "subtitle": "Real progress hides silently beneath the surface before breaking through.",
-            "highlight_words": ["VALLEY", "silently"],
-            "photo_query": {"query": "person climbing mountain mist", "caption": "THE HIDDEN CLIMB"},
-            "reveal_color": True,
+        "beats": [
+            {
+                "composition": "character_scene",
+                "narration": "Imagine buying a non-refundable hundred-dollar concert ticket, then waking up with a terrible flu during a freezing thunderstorm. Would you still force yourself to go?",
+                "title": "THE $100 TICKET DILEMMA",
+                "subtitle": "The money is already gone—yet our brains refuse to let it go.",
+                "highlight_words": ["$100", "gone"],
+                "character_mood": "curious",
+                "speech_left": "I already paid $100!",
+                "icon": "money",
+            },
+            {
+                "composition": "balance_compare",
+                "narration": "Economists call this the Sunk Cost Fallacy: letting past unrecoverable losses dictate future choices instead of weighing what happens next.",
+                "title": "PAST PAIN VS. FUTURE REALITY",
+                "highlight_words": ["PAST", "FUTURE"],
+                "compare_left": {"title": "EMOTIONAL BRAIN", "icon": "lock", "points": ["Protects past ego", "Hates admitting loss"]},
+                "compare_right": {"title": "RATIONAL CHOICE", "icon": "scales", "points": ["Ignores sunk cash", "Maximizes tomorrow"]},
+            },
+            {
+                "composition": "ink_sketch_reveal",
+                "narration": "In the nineteen sixties, Britain and France poured billions into the Concorde supersonic jet long after studies proved it would never turn a profit.",
+                "title": "THE CONCORDE FALLACY",
+                "subtitle": "Neither government wanted to be the first to admit billions were wasted.",
+                "highlight_words": ["CONCORDE", "billions"],
+                "photo_query": {"query": "Concorde supersonic jet flight", "caption": "CONCORDE · BILLIONS INVESTED"},
+                "reveal_color": True,
+            },
+            {
+                "composition": "mind_map",
+                "narration": "The same hidden trap keeps people stuck in four everyday prisons: dead-end careers, failing businesses, toxic relationships, and half-read boring books.",
+                "title": "FOUR HIDDEN PRISONS",
+                "spokes": [
+                    {"icon": "factory", "label": "DEAD-END JOBS"},
+                    {"icon": "chart_down", "label": "FAILING PROJECTS"},
+                    {"icon": "book", "label": "BORING BOOKS"},
+                    {"icon": "hourglass", "label": "WASTED YEARS"},
+                ],
+            },
+            {
+                "composition": "rough_graph",
+                "narration": "In classic behavioral experiments, people who paid full price for a bad meal forced themselves to eat nearly twice as much as people who got it free.",
+                "title": "PAYING MORE MAKES US SUFFER MORE",
+                "highlight_words": ["SUFFER", "MORE"],
+                "bars": [
+                    {"label": "FREE TICKET", "value": 42, "display": "42% STAY"},
+                    {"label": "DISCOUNTED", "value": 68, "display": "68% STAY"},
+                    {"label": "FULL PRICE", "value": 91, "display": "91% STAY", "highlight": True},
+                ],
+                "metric_value": "91%",
+                "metric_label": "REFUSE TO QUIT",
+            },
+            {
+                "composition": "cause_effect_flow",
+                "narration": "Why? Because walking away forces us to convert a vague 'unfinished investment' into a permanent, painful loss on our mental scoreboard.",
+                "title": "WHY QUITTING FEELS LIKE LOSING",
+                "highlight_words": ["QUITTING", "LOSING"],
+                "steps": [
+                    {"icon": "coins", "label": "INVEST TIME/CASH"},
+                    {"icon": "brain", "label": "FEAR OF WASTE"},
+                    {"icon": "lock", "label": "DOUBLE DOWN"},
+                ],
+            },
+            {
+                "composition": "sketch_strip_3",
+                "narration": "To break free, use the Zero-Based Reset: ask yourself, 'If I had zero invested today, would I start this again right now?'",
+                "title": "THE ZERO-BASED RESET",
+                "highlight_words": ["ZERO-BASED", "RESET"],
+                "steps": [
+                    {"icon": "magnifier", "label": "1. FREEZE", "sub": "Ignore past cost"},
+                    {"icon": "scales", "label": "2. ASK TODAY", "sub": "Would I buy now?"},
+                    {"icon": "rocket", "label": "3. PIVOT FAST", "sub": "Free your future"},
+                ],
+            },
+            {
+                "composition": "brush_statement",
+                "narration": "Never cling to a mistake just because you spent a long time making it.",
+                "title": "DON'T CLING TO PAST MISTAKES",
+                "subtitle": "Your future owes nothing to your past.",
+                "highlight_words": ["PAST", "MISTAKES"],
+                "icon": "shield",
+            },
+            {
+                "composition": "big_picture_pullback",
+                "narration": "Zoom out on the whole board: smart decision-makers don't chase sunk costs—they cut losses early and reinvest in what actually works.",
+                "title": "CUT LOSSES. FREE YOUR FUTURE.",
+                "subtitle": "Escaping the Sunk Cost Trap.",
+                "highlight_words": ["FREE", "FUTURE"],
+            },
+        ],
+    },
+
+    # EPISODE 3: Social Perception Paradox — opens with `ink_sketch_reveal`, `shock_stat_magnifier` thumbnail
+    {
+        "slot_id": "ep3_spotlight",
+        "theme_id": "studio_cobalt",
+        "voice": "Fenrir",
+        "topic": "The Spotlight Effect: Why Nobody Notices Your Mistakes as Much as You Think",
+        "thumbnail": {
+            "archetype": "shock_stat_magnifier",
+            "eyebrow": "SOCIAL PSYCHOLOGY",
+            "hook_line1": "HOW MANY PEOPLE",
+            "hook_line2": "ACTUALLY NOTICE?",
+            "accent_word": "ONLY 23%",
+            "stat_badge": "ONLY 23%",
+            "left_label": "YOUR FEAR",
+            "right_label": "REALITY",
+            "stamp_text": "SPOTLIGHT LIE",
+            "hero_icon": "spotlight_eye",
+            "secondary_icon": "brain",
+            "photo_query": {"query": "busy city crowd street walking", "caption": "EVERYONE IN THEIR OWN WORLD"},
         },
-        {
-            "composition": "rough_graph",
-            "narration": "Watch what happens in the final week. By day twenty you have five thousand dollars. By day thirty, that single penny explodes past five point three million.",
-            "title": "THE EXPLOSION HAPPENS LATE",
-            "highlight_words": ["EXPLOSION", "LATE"],
-            "bars": [
-                {"label": "DAY 10", "value": 5, "display": "$5"},
-                {"label": "DAY 20", "value": 5242, "display": "$5.2K"},
-                {"label": "DAY 25", "value": 167772, "display": "$167K"},
-                {"label": "DAY 30", "value": 5368709, "display": "$5.36M", "highlight": True},
-            ],
-            "metric_value": "$5.36M",
-            "metric_label": "FROM ONE PENNY",
-        },
-        {
-            "composition": "sketch_strip_3",
-            "narration": "The exact same math governs everyday habits. Improve by just one percent each day, and you don't end the year three times better—you end it thirty-seven times better.",
-            "title": "THE 1% COMPOUNDING CHAIN",
-            "highlight_words": ["1%", "COMPOUNDING"],
-            "steps": [
-                {"icon": "clock", "label": "TINY DAILY STEP", "sub": "+1% better today"},
-                {"icon": "gears", "label": "SILENT MOMENTUM", "sub": "Habits stack"},
-                {"icon": "rocket", "label": "37X BREAKOUT", "sub": "1.01^365 = 37.78"},
-            ],
-        },
-        {
-            "composition": "balance_compare",
-            "narration": "Meanwhile, drifting backwards by just one percent a day quietly shrinks your results down to almost zero within a single year.",
-            "title": "TWO OPPOSITE TRAJECTORIES",
-            "highlight_words": ["OPPOSITE"],
-            "compare_left": {"title": "-1% DAILY DRIFT", "icon": "chart_down", "points": ["0.99^365 = 0.03", "Invisible erosion"]},
-            "compare_right": {"title": "+1% DAILY GAIN", "icon": "chart_up", "points": ["1.01^365 = 37.78", "Unstoppable lift"]},
-        },
-        {
-            "composition": "cause_effect_flow",
-            "narration": "Think of an ice cube warming from twenty-five to thirty-one degrees. Nothing seems to happen—until thirty-two degrees unlocks a sudden phase shift.",
-            "title": "THE TIPPING POINT CHAIN",
-            "highlight_words": ["TIPPING", "POINT"],
-            "steps": [
-                {"icon": "hourglass", "label": "SILENT STORAGE"},
-                {"icon": "lightning", "label": "32° THRESHOLD"},
-                {"icon": "trophy", "label": "VISIBLE BREAKTHROUGH"},
-            ],
-        },
-        {
-            "composition": "mind_map",
-            "narration": "This single principle quietly drives four massive areas of life: wealth, knowledge, health, and relationships—all rewarding patience over intensity.",
-            "title": "WHERE IT COMPOUNDS",
-            "spokes": [
-                {"icon": "money", "label": "WEALTH"},
-                {"icon": "book", "label": "KNOWLEDGE"},
-                {"icon": "shield", "label": "HEALTH"},
-                {"icon": "globe", "label": "REPUTATION"},
-            ],
-        },
-        {
-            "composition": "brush_statement",
-            "narration": "Intensity makes a great story for a weekend. Consistency quietly rewrites an entire decade.",
-            "title": "CONSISTENCY BEATS INTENSITY",
-            "subtitle": "Fall in love with the flat part of the curve.",
-            "highlight_words": ["CONSISTENCY", "BEATS"],
-            "icon": "lightning",
-        },
-        {
-            "composition": "big_picture_pullback",
-            "narration": "Step back and see the full board: small invisible choices today become the unmistakable breakthroughs of tomorrow.",
-            "title": "SMALL STEPS. MASSIVE CURVES.",
-            "subtitle": "The quiet math of compounding.",
-            "highlight_words": ["MASSIVE", "CURVES"],
-        },
-    ],
-}
+        "beats": [
+            {
+                "composition": "ink_sketch_reveal",
+                "narration": "Walk into a crowded room with a tiny coffee stain on your shirt, and it feels like every single pair of eyes is locked onto your chest.",
+                "title": "THE INVISIBLE SPOTLIGHT",
+                "subtitle": "We overestimate how closely other people observe us.",
+                "highlight_words": ["INVISIBLE", "SPOTLIGHT"],
+                "photo_query": {"query": "busy city crowd street walking", "caption": "CROWDED ROOM ILLUSION"},
+                "reveal_color": False,
+            },
+            {
+                "composition": "rough_graph",
+                "narration": "In a famous Cornell University experiment, students wore an embarrassing Barry Manilow t-shirt into a room. They guessed half the room noticed—only twenty-three percent did.",
+                "title": "THE CORNELL T-SHIRT EXPERIMENT",
+                "highlight_words": ["CORNELL", "23%"],
+                "bars": [
+                    {"label": "WHAT WEARERS GUESSED", "value": 50, "display": "50% NOTICED"},
+                    {"label": "ACTUAL OBSERVERS", "value": 23, "display": "ONLY 23%", "highlight": True},
+                ],
+                "metric_value": "23%",
+                "metric_label": "ACTUALLY NOTICED",
+            },
+            {
+                "composition": "character_scene",
+                "narration": "Psychologists call this the Spotlight Effect. Because you are the center of your own universe, your brain tricks you into thinking you are the center of everyone else's.",
+                "title": "THE EGOCENTRIC ANCHOR",
+                "subtitle": "Everyone else is busy worrying about their own imaginary spotlight.",
+                "highlight_words": ["EGOCENTRIC", "everyone"],
+                "character_mood": "aha",
+                "speech_left": "They're watching their own shirt!",
+                "icon": "spotlight_eye",
+            },
+            {
+                "composition": "sketch_strip_3",
+                "narration": "Here is what actually happens inside a stranger's mind within ten seconds of your awkward moment: glance, forget, and return to their own problems.",
+                "title": "THE 10-SECOND MEMORY FADE",
+                "highlight_words": ["10-SECOND", "FADE"],
+                "steps": [
+                    {"icon": "spotlight_eye", "label": "1. BRIEF GLANCE", "sub": "0.5 seconds"},
+                    {"icon": "brain", "label": "2. SELF-FOCUS", "sub": "Back to own worries"},
+                    {"icon": "clock", "label": "3. ERASED", "sub": "Gone by dinner"},
+                ],
+            },
+            {
+                "composition": "mind_map",
+                "narration": "Dropping this illusion unlocks four immediate superpowers: speaking up in meetings, starting creative projects, dressing boldly, and recovering fast from mistakes.",
+                "title": "FREEDOM FROM THE SPOTLIGHT",
+                "spokes": [
+                    {"icon": "megaphone", "label": "SPEAK BOLDLY"},
+                    {"icon": "rocket", "label": "LAUNCH IDEAS"},
+                    {"icon": "shield", "label": "ZERO PANIC"},
+                    {"icon": "trophy", "label": "FAST GROWTH"},
+                ],
+            },
+            {
+                "composition": "balance_compare",
+                "narration": "Compare the mental energy wasted rehearsing imaginary judgment against the calm confidence of realizing nobody is keeping score.",
+                "title": "IMAGINARY CROWD VS. REAL LIFE",
+                "highlight_words": ["IMAGINARY", "REAL"],
+                "compare_left": {"title": "ANXIOUS MIND", "icon": "magnifying" if False else "magnifier", "points": ["100% under scrutiny", "Paralyzed by fear"]},
+                "compare_right": {"title": "ACTUAL ROOM", "icon": "globe", "points": ["77% never even notice", "Free to take risks"]},
+            },
+            {
+                "composition": "brush_statement",
+                "narration": "You wouldn't worry so much about what others think of you if you realized how seldom they do.",
+                "title": "NOBODY IS KEEPING SCORE",
+                "subtitle": "Step out of the imaginary spotlight and build.",
+                "highlight_words": ["NOBODY", "SCORE"],
+                "icon": "lightbulb",
+            },
+            {
+                "composition": "big_picture_pullback",
+                "narration": "Step back and see the big picture: the spotlight was never on you—which means you are completely free to try, fail, and grow.",
+                "title": "TURN OFF THE SPOTLIGHT.",
+                "subtitle": "The quiet freedom of the Spotlight Effect.",
+                "highlight_words": ["SPOTLIGHT"],
+            },
+        ],
+    },
+]
 
 
 def _extract_json(txt: str) -> dict[str, Any] | None:
@@ -169,7 +401,7 @@ def _extract_json(txt: str) -> dict[str, Any] | None:
         return None
 
 
-def _call_ai_json(prompt: str, timeout: int = 95) -> dict[str, Any] | None:
+def _call_ai_json(prompt: str, timeout: int = 110) -> dict[str, Any] | None:
     relay_key = os.environ.get("RELAY_API_KEY", "").strip()
     relay_base = os.environ.get("RELAY_BASE_URL", "https://api.relaymodels.com/v1").rstrip("/")
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -179,10 +411,10 @@ def _call_ai_json(prompt: str, timeout: int = 95) -> dict[str, Any] | None:
             try:
                 body = json.dumps({
                     "model": model,
-                    "temperature": 0.68,
-                    "max_tokens": 5800,
+                    "temperature": 0.72,
+                    "max_tokens": 7500,
                     "messages": [
-                        {"role": "system", "content": "You are an RSA Animate / After Skool senior whiteboard illustrator and documentary scriptwriter. Return ONLY valid JSON."},
+                        {"role": "system", "content": "You are an RSA Animate / After Skool senior whiteboard director and viral YouTube thumbnail strategist. Return ONLY valid JSON."},
                         {"role": "user", "content": prompt},
                     ],
                 }).encode("utf-8")
@@ -191,63 +423,71 @@ def _call_ai_json(prompt: str, timeout: int = 95) -> dict[str, Any] | None:
                     res = json.loads(r.read().decode("utf-8"))
                 parsed = _extract_json(res["choices"][0]["message"]["content"])
                 if parsed:
-                    print(f"[v8/director] whiteboard storyboard planned via Relay:{model}", flush=True)
+                    print(f"[v8.1/director] AI storyboard + thumbnail planned via Relay:{model}", flush=True)
                     return parsed
             except Exception as exc:
-                print(f"[v8/director] Relay:{model} skipped ({str(exc)[:95]})", flush=True)
+                print(f"[v8.1/director] Relay:{model} skipped ({str(exc)[:95]})", flush=True)
 
     if gemini_key:
         for gm in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{gm}:generateContent?key={gemini_key}"
-                body = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.68, "responseMimeType": "application/json"}}).encode("utf-8")
+                body = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.72, "responseMimeType": "application/json"}}).encode("utf-8")
                 req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     res = json.loads(r.read().decode("utf-8"))
                 parsed = _extract_json(res["candidates"][0]["content"]["parts"][0]["text"])
                 if parsed:
-                    print(f"[v8/director] whiteboard storyboard planned via Gemini:{gm}", flush=True)
+                    print(f"[v8.1/director] AI storyboard + thumbnail planned via Gemini:{gm}", flush=True)
                     return parsed
             except Exception as exc:
-                print(f"[v8/director] Gemini:{gm} skipped ({str(exc)[:95]})", flush=True)
+                print(f"[v8.1/director] Gemini:{gm} skipped ({str(exc)[:95]})", flush=True)
     return None
 
 
-def plan_whiteboard_story(topic: str, language: str = "en", beat_count: int = 10, offline_only: bool = False) -> dict[str, Any]:
-    if offline_only or topic.strip().lower() == "calibrated":
-        return json.loads(json.dumps(CALIBRATED_FALLBACK))
+def plan_whiteboard_episode(
+    topic: str,
+    slot_index: int = 0,
+    length_mode: str = "sample_75s",
+    language: str = "en",
+    offline_only: bool = False,
+) -> dict[str, Any]:
+    """Plan a distinct Whiteboard Episode + High-CTR Thumbnail (supports 3 distinct showcase slots AND sample_75s / full_8min)."""
+    showcase = json.loads(json.dumps(EPISODE_SHOWCASES[slot_index % len(EPISODE_SHOWCASES)]))
+    is_calibrated = topic.strip().lower() in ("", "calibrated", "auto_3_distinct")
+
+    if offline_only or (is_calibrated and length_mode == "sample_75s"):
+        return showcase
+
+    target_beats = 42 if length_mode == "full_8min" else 10
+    chosen_topic = showcase["topic"] if is_calibrated else topic.strip()
+    forced_opener = ["center_metaphor", "character_scene", "ink_sketch_reveal"][slot_index % 3]
+    forced_thumb = ["split_vs_dilemma", "hero_arrow_secret", "shock_stat_magnifier"][slot_index % 3]
 
     lang_rule = (
-        "Write narration, titles, subtitles, labels, and highlight_words in natural, engaging Sinhala Unicode (සිංහල, 12–18 words per beat), while keeping `photo_query.query` in clean 2–4 word ENGLISH for Pexels photo search!"
+        "Write narration, titles, subtitles, labels, highlight_words, and thumbnail text in natural Sinhala Unicode (සිංහල, 12–18 words per beat), while keeping `photo_query.query` in clean 2–4 word ENGLISH!"
         if language == "si"
-        else "Write warm, crisp, intelligent conversational English narration (15–24 words per beat, like RSA Animate / After Skool; spell out numbers/years naturally for TTS)."
+        else "Write warm, crisp, engaging English narration (16–24 spoken words per beat; spell out numbers/years naturally for TTS)."
     )
 
-    prompt = f"""You are a senior RSA Animate / After Skool whiteboard animator & scriptwriter.
-Create a gripping, richly illustrated {beat_count}-beat whiteboard documentary on:
-TOPIC: "{topic}"
+    prompt = f"""You are a senior RSA Animate / After Skool whiteboard animator & viral YouTube thumbnail strategist.
+Create a {target_beats}-beat whiteboard documentary on:
+TOPIC: "{chosen_topic}"
 
-ANTI-POWERPOINT RULES:
-1. Beats 1..{beat_count - 1} MUST use varied `composition` types from: {COMPOSITIONS}. NEVER repeat the same `composition` twice in a row! Use at least 7 DIFFERENT compositions!
-2. Include AT LEAST 2 `ink_sketch_reveal` beats with concrete 2–4 word Pexels `photo_query` terms (real scenes/objects that look amazing converted to ink-sketch art!).
-3. Beat {beat_count} (the FINAL beat) MUST be `"big_picture_pullback"` (a 1-sentence unifying takeaway as the camera zooms way out to reveal the entire finished whiteboard mural!).
-4. {lang_rule}
-5. Only pick `icon` names from: {AVAILABLE_ICONS}.
-6. Optionally on 1 `center_metaphor` beat, you may include `custom_strokes` (3–8 simple vector polylines `[{{"points":[[x,y],...],"color":"ink|accent|accent2","width":5}}]` in a 0..400 box) for a story-specific hand-drawn doodle!
+MANDATORY DIVERSITY & ANTI-POWERPOINT RULES:
+1. Beat 1 MUST open with `composition: "{forced_opener}"` so parallel episodes never start alike.
+2. Beats 1..{target_beats - 1} MUST rotate across varied `composition` types from {COMPOSITIONS} — NEVER repeat the same `composition` twice in a row!
+3. Beat {target_beats} (the FINAL beat) MUST be `"big_picture_pullback"`.
+4. Include AT LEAST {4 if length_mode == 'full_8min' else 2} `ink_sketch_reveal` beats with concrete 2–4 word `photo_query` terms.
+5. Also design a HIGH-CTR 1280x720 YouTube `thumbnail` object using `archetype: "{forced_thumb}"` (2–3 word bold hook_line1, hook_line2, 1–2 word accent_word, stat_badge, stamp_text, hero_icon from {AVAILABLE_ICONS}, and optional `photo_query`).
+6. {lang_rule}
 
-EXACT FIELDS PER COMPOSITION:
-- `center_metaphor`: title, subtitle, highlight_words[], icon, speech_left, speech_right, (optional custom_strokes)
-- `character_scene`: title, subtitle, highlight_words[], character_mood("curious"|"aha"|"explaining"), speech_left, icon
-- `sketch_strip_3`: title, highlight_words[], steps:[3 items of {{icon,label,sub}}]
-- `ink_sketch_reveal`: title, subtitle, highlight_words[], photo_query:{{query,caption}}, reveal_color(true|false)
-- `cause_effect_flow`: title, highlight_words[], steps:[3 items of {{icon,label}}]
-- `rough_graph`: title, highlight_words[], bars:[3-4 items of {{label,value(num),display,highlight}}], metric_value, metric_label
-- `balance_compare`: title, highlight_words[], compare_left:{{title,icon,points:[2 short strings]}}, compare_right:{{title,icon,points:[2 short strings]}}
-- `brush_statement`: title, subtitle, highlight_words[], icon
-- `mind_map`: title, spokes:[4 items of {{icon,label}}]
-- `big_picture_pullback`: title, subtitle, highlight_words[]
-
-Return STRICT JSON: {{"topic": "{topic}", "beats": [...]}}
+Return STRICT JSON matching this exact structure:
+{{
+  "topic": "{chosen_topic}",
+  "thumbnail": {json.dumps(showcase["thumbnail"])},
+  "beats": [ ... {target_beats} beat objects ... ]
+}}
 """
     planned = _call_ai_json(prompt)
     valid_set = set(COMPOSITIONS) | {"big_picture_pullback"}
@@ -258,10 +498,12 @@ Return STRICT JSON: {{"topic": "{topic}", "beats": [...]}}
             comp = str(b.get("composition") or "center_metaphor").strip()
             if comp not in valid_set:
                 comp = "center_metaphor"
-            if idx == len(planned["beats"]) - 1:
+            if idx == 0:
+                comp = forced_opener
+            elif idx == len(planned["beats"]) - 1:
                 comp = "big_picture_pullback"
             elif comp == "big_picture_pullback" or comp == prev:
-                comp = COMPOSITIONS[(idx * 3 + 1) % len(COMPOSITIONS)]
+                comp = COMPOSITIONS[(idx * 3 + slot_index + 1) % len(COMPOSITIONS)]
             if not str(b.get("narration") or "").strip():
                 continue
             b["composition"] = comp
@@ -271,11 +513,17 @@ Return STRICT JSON: {{"topic": "{topic}", "beats": [...]}}
         if len(clean) >= 6:
             clean[-1]["composition"] = "big_picture_pullback"
             planned["beats"] = clean
-            print(f"[v8/director] sequence: {[b['composition'] for b in clean]}", flush=True)
+            if not isinstance(planned.get("thumbnail"), dict):
+                planned["thumbnail"] = showcase["thumbnail"]
+            else:
+                th = json.loads(json.dumps(showcase["thumbnail"]))
+                th.update(planned["thumbnail"])
+                th["archetype"] = forced_thumb
+                planned["thumbnail"] = th
+            print(f"[v8.1/director] slot={slot_index} sequence: {[b['composition'] for b in clean]}", flush=True)
             return planned
 
-    print("[v8/director] WARN using calibrated whiteboard fallback", flush=True)
-    return json.loads(json.dumps(CALIBRATED_FALLBACK))
+    return showcase
 
 
 def compile_whiteboard_mural(
@@ -288,22 +536,20 @@ def compile_whiteboard_mural(
     total_duration: float,
     out_plan_json: str,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Place beats on a spacious 3x3 infinite whiteboard mural (zero collisions!),
-    generate gliding camera keyframes + dramatic RSA-Animate zoom-out pullback, and sync marker foley SFX."""
     theme = THEMES.get(theme_id, THEMES["classic_rsa"])
     beats = storyboard["beats"]
     n = len(beats)
 
-    # Spacious 3-column serpentine whiteboard mural layout (2,350px x 1,550px per drawing zone!)
-    # Every beat gets its own fresh clean canvas area — zero overlap even when zoomed way out!
+    # Dynamic grid columns (3 cols for 10-beat sample, 5 cols for 42-beat full 8-min documentary!)
+    cols = 5 if n > 15 else 3
     DX, DY = 2350, 1550
     X0, Y0 = 1250, 820
     draw_beats = n - 1 if beats[-1]["composition"] == "big_picture_pullback" else n
 
     coords: list[tuple[int, int]] = []
     for i in range(draw_beats):
-        row = i // 3
-        col = (i % 3) if (row % 2 == 0) else (2 - (i % 3))
+        row = i // cols
+        col = (i % cols) if (row % 2 == 0) else (cols - 1 - (i % cols))
         coords.append((X0 + col * DX, Y0 + row * DY))
 
     max_x = max(c[0] for c in coords) + 1250
@@ -312,7 +558,6 @@ def compile_whiteboard_mural(
     mural_cy = (min(c[1] for c in coords) + max(c[1] for c in coords)) // 2
 
     if len(coords) < n:
-        # Place final big_picture_pullback title cleanly below the mural center
         coords.append((mural_cx, max_y + 220))
         max_y += 620
 
@@ -334,14 +579,12 @@ def compile_whiteboard_mural(
             obj["asset"] = assets_map[aslot]
         beats_out.append(obj)
 
-        # Smooth RSA-Animate Camera Choreography
         if idx == 0:
             cam_keys.append({"t": 0.0, "x": bx, "y": by, "z": 1.0, "r": 0.0})
             cam_keys.append({"t": round(max(0.4, t1 - 0.42), 3), "x": bx, "y": by - 10, "z": 1.05, "r": 0.0})
         elif comp == "big_picture_pullback":
-            # Dramatic zoom-out showing the ENTIRE hand-drawn whiteboard mural!
             z_fit = round(min(1760.0 / max(1920, max_x - 200), 960.0 / max(1080, max_y - 100)), 3)
-            z_fit = max(0.24, min(0.42, z_fit))
+            z_fit = max(0.18, min(0.42, z_fit))
             cam_keys.append({"t": round(t0 + 0.85, 3), "x": mural_cx, "y": mural_cy + 140, "z": z_fit, "r": 0.0})
             cam_keys.append({"t": round(total_duration, 3), "x": mural_cx, "y": mural_cy + 140, "z": round(z_fit * 0.96, 3), "r": 0.0})
             sfx_cues.append({"t": round(max(0.05, t0 - 0.15), 3), "name": "pan_whoosh", "gain": -16.5})
@@ -352,7 +595,6 @@ def compile_whiteboard_mural(
             cam_keys.append({"t": round(max(t0 + 0.6, t1 - 0.40), 3), "x": bx, "y": by - 8, "z": 1.04, "r": 0.0})
             sfx_cues.append({"t": round(max(0.05, t0 - 0.28), 3), "name": "pan_whoosh", "gain": -17.5})
 
-        # Synced dry-erase marker scratch foley while MarkerHand draws!
         if comp != "big_picture_pullback":
             n_scratches = max(2, min(5, int(dur / 1.1)))
             for sc_i in range(n_scratches):
@@ -362,6 +604,17 @@ def compile_whiteboard_mural(
                 sfx_cues.append({"t": round(t0 + dur * 0.45, 3), "name": "highlight", "gain": -19.0})
             if comp in ("rough_graph", "brush_statement"):
                 sfx_cues.append({"t": round(t0 + dur * 0.68, 3), "name": "ding", "gain": -20.0})
+
+    # Bind High-CTR Thumbnail spec + hero asset
+    thumb = json.loads(json.dumps(storyboard.get("thumbnail") or EPISODE_SHOWCASES[0]["thumbnail"]))
+    th_slot = thumb.pop("_thumb_slot", None)
+    thumb.pop("photo_query", None)
+    if th_slot and th_slot in assets_map:
+        thumb["hero_asset"] = assets_map[th_slot]
+    elif assets_map:
+        # Reuse first fetched ink-sketch/color visual so thumbnail always has rich art if available
+        first_key = sorted(assets_map.keys())[0]
+        thumb["hero_asset"] = assets_map[first_key]
 
     fps = 24
     plan = {
@@ -376,8 +629,9 @@ def compile_whiteboard_mural(
         "boardSize": {"width": max_x, "height": max_y},
         "camera": cam_keys,
         "beats": beats_out,
+        "thumbnail": thumb,
     }
     os.makedirs(os.path.dirname(out_plan_json) or ".", exist_ok=True)
     open(out_plan_json, "w", encoding="utf-8").write(json.dumps(plan, indent=2, ensure_ascii=False))
-    print(f"[v8/director] compiled mural ({max_x}x{max_y}, {len(beats_out)} beats, {len(sfx_cues)} marker SFX) -> {out_plan_json}", flush=True)
+    print(f"[v8.1/director] compiled mural ({max_x}x{max_y}, {len(beats_out)} beats, thumb={thumb['archetype']}) -> {out_plan_json}", flush=True)
     return plan, sfx_cues

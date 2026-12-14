@@ -1,6 +1,4 @@
-// UNDERCURRENT V8 — Deterministic Hand-Drawn Wobble Engine & Exact Stroke Tip Sampler
-// Computes authentic organic Sharpie/marker paths AND exact (x, y) tip coordinates
-// so the illustrated Artist Hand physically traces EVERY SINGLE STROKE on screen!
+// UNDERCURRENT V8.1 — Deterministic Hand-Drawn Wobble Engine & Exact Stroke Tip Sampler
 
 export type Pt = [number, number];
 
@@ -13,7 +11,6 @@ export interface TimedStroke {
   fill?: string;
 }
 
-/** Deterministic fast PRNG */
 export function seededRand(seed: number): () => number {
   let s = (Math.floor(seed * 9973) + 1234567) >>> 0;
   return () => {
@@ -22,7 +19,6 @@ export function seededRand(seed: number): () => number {
   };
 }
 
-/** Convert polyline points to smooth SVG path string */
 export function ptsToPath(pts: Pt[]): string {
   if (!pts || pts.length === 0) return "";
   if (pts.length === 1) return `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
@@ -33,7 +29,6 @@ export function ptsToPath(pts: Pt[]): string {
   return d;
 }
 
-/** Measure total length & sample exact (x, y) along a polyline for progress u in [0..1] */
 export function samplePolyline(pts: Pt[], u: number): { x: number; y: number; angle: number } {
   if (!pts || pts.length === 0) return { x: 0, y: 0, angle: 0 };
   if (pts.length === 1) return { x: pts[0][0], y: pts[0][1], angle: 0 };
@@ -66,7 +61,6 @@ export function samplePolyline(pts: Pt[], u: number): { x: number; y: number; an
   return { x: last[0], y: last[1], angle: 0 };
 }
 
-/** Generate a hand-drawn wobbly line between two points */
 export function roughLine(x1: number, y1: number, x2: number, y2: number, seed = 1, wobble = 3.2): Pt[] {
   const rnd = seededRand(seed);
   const dist = Math.hypot(x2 - x1, y2 - y1);
@@ -85,7 +79,6 @@ export function roughLine(x1: number, y1: number, x2: number, y2: number, seed =
   return pts;
 }
 
-/** Generate a hand-drawn curved quadratic stroke */
 export function roughQuad(a: Pt, c: Pt, b: Pt, seed = 1, wobble = 2.6): Pt[] {
   const rnd = seededRand(seed);
   const steps = 18;
@@ -100,7 +93,6 @@ export function roughQuad(a: Pt, c: Pt, b: Pt, seed = 1, wobble = 2.6): Pt[] {
   return pts;
 }
 
-/** Generate a hand-drawn curved arrow (shaft + arrowhead) as 2 strokes */
 export function roughArrow(a: Pt, c: Pt, b: Pt, seed = 1, headSize = 22): Pt[][] {
   const shaft = roughQuad(a, c, b, seed, 2.5);
   const prev = shaft[Math.max(0, shaft.length - 3)];
@@ -115,7 +107,6 @@ export function roughArrow(a: Pt, c: Pt, b: Pt, seed = 1, headSize = 22): Pt[][]
   return [shaft, head];
 }
 
-/** Generate a hand-drawn wobbly ellipse/circle with slight natural overlap */
 export function roughEllipse(cx: number, cy: number, rx: number, ry: number, seed = 1, wobble = 0.045): Pt[] {
   const rnd = seededRand(seed);
   const N = 34;
@@ -129,7 +120,6 @@ export function roughEllipse(cx: number, cy: number, rx: number, ry: number, see
   return pts;
 }
 
-/** Generate a hand-drawn wobbly rectangle as 4 overlapping strokes (authentic sketchy corners!) */
 export function roughRect(x: number, y: number, w: number, h: number, seed = 1, wobble = 3.2): Pt[][] {
   const ov = 5;
   return [
@@ -140,14 +130,12 @@ export function roughRect(x: number, y: number, w: number, h: number, seed = 1, 
   ];
 }
 
-/** Transform a local 0..100 icon stroke into world coordinates at (cx, cy) with size S */
 export function transformStrokes(rawStrokes: Pt[][], cx: number, cy: number, size: number): Pt[][] {
   const half = size / 2;
   const sc = size / 100;
   return rawStrokes.map((st) => st.map(([px, py]) => [cx - half + px * sc, cy - half + py * sc]));
 }
 
-/** Pack a list of raw strokes sequentially inside [t0, t1] proportional to stroke length! */
 export function scheduleStrokes(
   raw: { points: Pt[]; color: string; width: number; fill?: string }[],
   t0: number,
@@ -164,8 +152,7 @@ export function scheduleStrokes(
   const totalLen = Math.max(1, lens.reduce((a, b) => a + b, 0));
   const span = Math.max(0.25, t1 - t0);
   const rawDurs = lens.map((l) => Math.max(0.015, (l / totalLen) * span));
-  const rawSum = rawDurs.reduce((a, b) => a + b, 0);
-  const scale = span / rawSum;
+  const scale = span / rawDurs.reduce((a, b) => a + b, 0);
 
   const out: TimedStroke[] = [];
   let cursor = t0;

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""UNDERCURRENT V8 — Pexels-First Real Photo Hunter + Authentic Ink-Sketch Converter,
-Whiteboard Textures, Handwriting Fonts, Marker-Scratch Foley SFX & Acoustic Explainer Master."""
+"""UNDERCURRENT V8.1 — Pixabay + Unsplash + Pexels + Wikipedia/Openverse Real Photo Hunter,
+Pure-White Ink-Sketch Converter, Handwriting & Display Fonts, Marker Foley & Acoustic Bed."""
 from __future__ import annotations
 import glob, hashlib, json, os, re, subprocess, tempfile, time, urllib.parse, urllib.request, wave
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 SR = 48000
-UA = "UndercurrentWhiteboard/8.0 (https://github.com/ayodayanilukshana-alt/undercurrent-engine; documentary-automation)"
+UA = "UndercurrentWhiteboard/8.1 (https://github.com/ayodayanilukshana-alt/undercurrent-engine; documentary-automation)"
 
 FONT_URLS = {
+    "Oswald-Bold.ttf": "https://github.com/google/fonts/raw/main/ofl/oswald/static/Oswald-Bold.ttf",
     "PatrickHand-Regular.ttf": "https://github.com/google/fonts/raw/main/ofl/patrickhand/PatrickHand-Regular.ttf",
     "Caveat-Bold.ttf": "https://github.com/google/fonts/raw/main/ofl/caveat/static/Caveat-Bold.ttf",
     "NotoSansSinhala-Bold.ttf": "https://github.com/google/fonts/raw/main/ofl/notosanssinhala/NotoSansSinhala%5Bwdth%2Cwght%5D.ttf",
@@ -34,13 +35,11 @@ def ensure_fonts(pub_dir: str) -> None:
 
 
 def generate_whiteboard_texture(pub_dir: str, bg_hex: str = "#faf9f5", seed: int = 11) -> str:
-    """Create a subtle, tactile, real dry-erase whiteboard / sketchbook paper surface (zero ugly gray grid!)."""
     os.makedirs(pub_dir, exist_ok=True)
     rng = np.random.default_rng(seed)
     h_str = bg_hex.lstrip("#")
     base = np.array([int(h_str[0:2], 16), int(h_str[2:4], 16), int(h_str[4:6], 16)], np.float32)
 
-    # Very subtle multi-scale paper/board grain (+-5 RGB levels)
     fine = rng.normal(0, 2.8, (540, 960)).astype(np.float32)
     coarse = np.asarray(
         Image.fromarray(((rng.random((16, 24)) * 255).astype(np.uint8))).resize((960, 540), Image.BICUBIC),
@@ -53,43 +52,33 @@ def generate_whiteboard_texture(pub_dir: str, bg_hex: str = "#faf9f5", seed: int
     return out
 
 
-def photo_to_ink_sketch(src_path: str, sketch_out: str, color_out: str, max_w: int = 1100) -> dict:
-    """Convert any real Pexels/archival photograph into an authentic hand-drawn black-ink sketch
-    on PURE WHITE (#FFFFFF) so `mix-blend-mode: multiply` draws ONLY clean ink strokes on the whiteboard!"""
+def photo_to_ink_sketch(src_path: str, sketch_out: str, color_out: str, max_w: int = 1150) -> dict:
+    """Convert any real photograph into a pure-white hand-drawn charcoal ink sketch + vibrant color version."""
     im = ImageOps.exif_transpose(Image.open(src_path)).convert("RGB")
     sc = max_w / max(im.size)
     im = im.resize((max(120, round(im.width * sc)), max(120, round(im.height * sc))), Image.LANCZOS)
 
-    # Save crisp lightly warmed color version for optional sketch-to-photo reveal
     col_im = ImageOps.autocontrast(im, cutoff=1)
-    col_im.save(color_out, quality=90)
+    col_im.save(color_out, quality=92)
 
-    # Color-dodge pencil/ink sketch algorithm (pure NumPy + Pillow — zero OpenCV needed!)
     gray = ImageOps.autocontrast(im.convert("L"), cutoff=1)
     inv = ImageOps.invert(gray)
     blur = inv.filter(ImageFilter.GaussianBlur(radius=9))
 
     g_arr = np.asarray(gray, np.float32)
     b_arr = np.asarray(blur, np.float32)
-    # Dodge blend: min(255, g * 256 / (256 - blur))
-    denom = np.maximum(1.0, 255.0 - b_arr)
-    dodge = np.minimum(255.0, (g_arr * 255.0) / denom)
+    dodge = np.minimum(255.0, (g_arr * 255.0) / np.maximum(1.0, 255.0 - b_arr))
 
-    # Add crisp fine contour ink lines via edge filter
     edges = np.asarray(gray.filter(ImageFilter.FIND_EDGES), np.float32)
     edges_inv = np.clip(255.0 - edges * 1.45, 0, 255)
     combined = np.minimum(dodge, edges_inv * 0.92 + 20.0)
 
-    # Push light paper pixels cleanly to PURE WHITE (255) and darken ink lines to rich charcoal (#1a1f28)
-    # Levels curve: anything >= 224 becomes 255 (invisible under multiply!), darks become crisp ink
     norm = np.clip((combined - 95.0) / (224.0 - 95.0), 0.0, 1.0)
-    # Gamma deepen ink strokes slightly
-    ink_val = (norm ** 1.35)
-    dark_rgb = np.array([26.0, 31.0, 40.0], np.float32)
+    ink_val = norm ** 1.35
+    dark_rgb = np.array([24.0, 29.0, 38.0], np.float32)
     white_rgb = np.array([255.0, 255.0, 255.0], np.float32)
     rgb_sketch = (dark_rgb * (1.0 - ink_val[..., None]) + white_rgb * ink_val[..., None]).clip(0, 255).astype(np.uint8)
 
-    # Soft vignette fade around the outer 6% edges to pure white so there is NEVER a hard rectangular box!
     h, w, _ = rgb_sketch.shape
     yy = np.linspace(-1.0, 1.0, h, dtype=np.float32)[:, None]
     xx = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
@@ -105,7 +94,6 @@ def photo_to_ink_sketch(src_path: str, sketch_out: str, color_out: str, max_w: i
     }
 
 
-# ---------------- Pexels-First 4-Tier Real Photo Hunter ----------------
 def _get_json(url: str, headers: dict | None = None, timeout: int = 18) -> dict | None:
     hdrs = {"User-Agent": UA, "Accept": "application/json"}
     if headers:
@@ -164,7 +152,7 @@ def _search_pixabay(q: str) -> list[dict]:
         for hit in (data or {}).get("hits") or []:
             url = hit.get("largeImageURL") or hit.get("webformatURL")
             if url:
-                out.append({"url": url, "source": f"pixabay:{itype}", "photographer": hit.get("user", "Pixabay")})
+                out.append({"url": url, "source": f"pixabay:{itype}"})
         if out:
             break
     return out
@@ -180,7 +168,7 @@ def _search_unsplash(q: str) -> list[dict]:
     for res in (data or {}).get("results") or []:
         url = (res.get("urls") or {}).get("regular")
         if url:
-            out.append({"url": url, "source": "unsplash", "photographer": ((res.get("user") or {}).get("name") or "Unsplash")})
+            out.append({"url": url, "source": "unsplash"})
     return out
 
 
@@ -194,7 +182,7 @@ def _search_pexels(q: str) -> list[dict]:
     for ph in (data or {}).get("photos") or []:
         url = (ph.get("src") or {}).get("large") or (ph.get("src") or {}).get("large2x")
         if url:
-            out.append({"url": url, "source": "pexels", "photographer": ph.get("photographer", "Pexels")})
+            out.append({"url": url, "source": "pexels"})
     return out
 
 
@@ -222,14 +210,13 @@ def _search_openverse(q: str) -> list[dict]:
 
 
 def hunt_sketch_assets(queries: list[dict], pub_dir: str, offline_only: bool = False) -> dict[str, dict]:
-    """Fetch real Pexels-first photos and convert EVERY one into a pure-white hand-drawn ink sketch!"""
     raw_dir = os.path.join(pub_dir, "_raw")
     os.makedirs(raw_dir, exist_ok=True)
     seen_urls: set[str] = set()
     seen_hashes: set[str] = set()
     out: dict[str, dict] = {}
     active_keys = [k for k in ("PIXABAY_API_KEY", "UNSPLASH_ACCESS_KEY", "PEXELS_API_KEY") if os.environ.get(k, "").strip()]
-    print(f"[v8/media] hunting {len(queries)} sketch visuals (keys={active_keys or ['none -> Wikipedia/Openverse free fallback']})", flush=True)
+    print(f"[v8.1/media] hunting {len(queries)} sketch visuals (keys={active_keys or ['free Wikipedia/Openverse']})", flush=True)
 
     for idx, qi in enumerate(queries):
         slot = str(qi.get("slot") or f"sk{idx + 1}")
@@ -258,7 +245,6 @@ def hunt_sketch_assets(queries: list[dict], pub_dir: str, offline_only: bool = F
                         break
 
         if chosen is None:
-            # Clean geometric architectural sketch fallback if offline
             im = Image.new("RGB", (960, 540), (245, 245, 245))
             dr = ImageDraw.Draw(im)
             for k in range(120, 840, 120):
@@ -275,11 +261,10 @@ def hunt_sketch_assets(queries: list[dict], pub_dir: str, offline_only: bool = F
             "caption": caption,
             "source": chosen["source"],
         }
-        print(f"[v8/media] {slot}: source={chosen['source']} white={info['white_pct']}% <- {q_raw[:42]}", flush=True)
+        print(f"[v8.1/media] {slot}: source={chosen['source']} white={info['white_pct']}% <- {q_raw[:42]}", flush=True)
     return out
 
 
-# ---------------- Authentic Whiteboard Marker-Scratch Foley + Warm Acoustic Bed ----------------
 def generate_whiteboard_sfx(out_dir: str) -> None:
     os.makedirs(out_dir, exist_ok=True)
     rng = np.random.default_rng(42)
@@ -305,40 +290,28 @@ def generate_whiteboard_sfx(out_dir: str) -> None:
             w.setframerate(SR)
             w.writeframes((x * 32767).astype(np.int16).tobytes())
 
-    # 3 organic dry-erase felt-tip marker drawing scratches (with subtle felt squeak!)
     for i in range(3):
         dur = 0.55 + i * 0.12
         x = t(dur)
-        # Felt friction noise modulated by writing cadence
         cadence = 0.55 + 0.45 * np.abs(np.sin(2 * np.pi * (5.5 + i * 1.4) * x))
         scratch = bp(rng.standard_normal(len(x)), 2100, 6800) * cadence
-        # Subtle dry-erase whiteboard resonant squeak overtone (very gentle, realistic!)
         f_squeak = (2400 + i * 310) + 180 * np.sin(2 * np.pi * 4.0 * x)
         squeak = 0.08 * np.sin(2 * np.pi * np.cumsum(f_squeak) / SR) * (cadence ** 2)
         env = np.sin(np.pi * np.clip(x / dur, 0, 1)) ** 0.5
         save(f"marker{i}", (scratch + squeak) * env)
 
-    # Marker cap pop / click
     x = t(0.11)
     save("cap_pop", np.sin(2 * np.pi * (420 + 680 * np.exp(-x * 55)) * x) * np.exp(-x * 45) + 0.35 * bp(rng.standard_normal(len(x)), 1800, 7000) * np.exp(-x * 90))
-
-    # Highlighter soft wet swipe
     x = t(0.38)
     save("highlight", bp(rng.standard_normal(len(x)), 900, 3800) * np.sin(np.pi * x / 0.38) ** 1.2)
-
-    # Smooth air whoosh for whiteboard camera pan
     x = t(0.42)
     n = rng.standard_normal(len(x))
     save("pan_whoosh", np.concatenate([bp(seg, 240 + 300 * i, 1100 + 800 * i) for i, seg in enumerate(np.array_split(n, 5))]) * np.sin(np.pi * x / 0.42) ** 2.4)
-
-    # Subtle bell/chime for "aha!" insight reveal
     x = t(0.85)
     save("ding", (np.sin(2 * np.pi * 1046.5 * x) + 0.45 * np.sin(2 * np.pi * 1568.0 * x) + 0.25 * np.sin(2 * np.pi * 2093.0 * x)) * np.exp(-x * 4.5))
 
-    # Warm, cheerful-thoughtful plucked acoustic / marimba explainer underscore (8s seamless loop!)
     x = t(8.0)
     bed = np.zeros_like(x)
-    # Friendly Cmaj7 -> Am7 -> Fmaj7 -> G6 arpeggiated plucked notes (RSA Animate / AsapSCIENCE vibe)
     notes = [
         (0.0, 261.63), (0.5, 329.63), (1.0, 392.00), (1.5, 493.88),
         (2.0, 220.00), (2.5, 261.63), (3.0, 329.63), (3.5, 392.00),
@@ -350,7 +323,6 @@ def generate_whiteboard_sfx(out_dir: str) -> None:
         seg = np.arange(min(int(0.95 * SR), len(x) - idx)) / SR
         pluck = (0.65 * np.sin(2 * np.pi * freq * seg) + 0.25 * np.sin(2 * np.pi * freq * 2 * seg) * np.exp(-seg * 6)) * np.exp(-seg * 3.8)
         bed[idx : idx + len(seg)] += pluck * 0.42
-    # Warm soft bass root notes
     for ci, bfreq in enumerate([130.81, 110.0, 87.31, 98.0]):
         idx = int(ci * 2.0 * SR)
         seg = np.arange(min(int(2.0 * SR), len(x) - idx)) / SR
@@ -486,4 +458,4 @@ def verify_contact_sheet(video_path: str, out_jpg: str, cols: int = 4, rows: int
     os.makedirs(os.path.dirname(out_jpg) or ".", exist_ok=True)
     sheet.save(out_jpg, quality=88)
     active = sum(1 for d in diffs if d >= 2.0)
-    print(f"[v8/qc] contact sheet={out_jpg} | mean_std={np.mean(stds):.1f} | visual_progression={active}/{len(diffs)}", flush=True)
+    print(f"[v8.1/qc] contact sheet={out_jpg} | mean_std={np.mean(stds):.1f} | visual_progression={active}/{len(diffs)}", flush=True)

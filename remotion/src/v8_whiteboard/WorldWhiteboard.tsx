@@ -1,8 +1,4 @@
-// UNDERCURRENT V8 — Infinite Whiteboard World Composition (RSA Animate / After Skool Grade)
-// ONE continuous infinite whiteboard canvas: drawings STAY permanently inked on the board,
-// MarkerHand physically traces EVERY stroke in real time, and WorldCam glides smoothly from
-// sketch to sketch before pulling way back at the finale to reveal the entire hand-drawn mural!
-
+// UNDERCURRENT V8.1 — Infinite Whiteboard World Composition
 import React, { useMemo } from "react";
 import {
   AbsoluteFill,
@@ -55,7 +51,6 @@ export const WorldWhiteboard: React.FC = () => {
   const boardW = PLAN.boardSize?.width || 9600;
   const boardH = PLAN.boardSize?.height || 5400;
 
-  // Precompute ALL timed ink strokes across the entire whiteboard once (deterministic & fast!)
   const allStrokes: TimedStroke[] = useMemo(() => {
     const list: TimedStroke[] = [];
     beats.forEach((b, idx) => {
@@ -64,13 +59,11 @@ export const WorldWhiteboard: React.FC = () => {
     return list.sort((a, b) => a.tStart - b.tStart);
   }, []);
 
-  // Camera state (pure global time `s` — ZERO Sequence clock bugs!)
   const cx = sampleCam(PLAN.camera, s, "x", 1100);
   const cy = sampleCam(PLAN.camera, s, "y", 700);
   const cz = sampleCam(PLAN.camera, s, "z", 1.0);
   const cr = sampleCam(PLAN.camera, s, "r", 0);
 
-  // Compute exact Artist Hand position (tracks active stroke, lifts & glides cleanly between strokes!)
   let handX = cx + 400;
   let handY = cy + 320;
   let handColor = theme.ink;
@@ -94,7 +87,6 @@ export const WorldWhiteboard: React.FC = () => {
       const gap = prev ? st.tStart - prev.tEnd : 1.0;
       const startPt = st.points[0];
       if (prev && gap < 0.75) {
-        // Quick lifted travel between consecutive strokes
         const u = Math.max(0, Math.min(1, (s - prev.tEnd) / Math.max(0.05, gap)));
         const endPt = prev.points[prev.points.length - 1];
         handX = endPt[0] + (startPt[0] - endPt[0]) * u;
@@ -103,7 +95,6 @@ export const WorldWhiteboard: React.FC = () => {
         handLifted = true;
         handOp = 1;
       } else if (st.tStart - s < 0.35) {
-        // Hand glides smoothly into frame just before starting the next beat
         const u = 1 - (st.tStart - s) / 0.35;
         handX = startPt[0] + (1 - u) * 260;
         handY = startPt[1] + (1 - u) * 220;
@@ -113,7 +104,6 @@ export const WorldWhiteboard: React.FC = () => {
       }
       break;
     }
-    // Just after the very last stroke: hand lifts away smoothly
     if (i === allStrokes.length - 1 && s > st.tEnd && s - st.tEnd < 0.45) {
       const u = (s - st.tEnd) / 0.45;
       const lastPt = st.points[st.points.length - 1];
@@ -124,7 +114,6 @@ export const WorldWhiteboard: React.FC = () => {
     }
   }
 
-  // Hide hand once zoomed way out for big-picture pullback
   if (cz < 0.55) {
     handOp *= interpolate(cz, [0.42, 0.55], [0, 1], clamp);
   }
@@ -135,8 +124,6 @@ export const WorldWhiteboard: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: theme.boardBg, overflow: "hidden" }}>
       <V8Fonts />
-
-      {/* Gliding Infinite Whiteboard Camera World */}
       <div
         style={{
           position: "absolute",
@@ -146,7 +133,6 @@ export const WorldWhiteboard: React.FC = () => {
           transform: `translate(960px,540px) rotate(${cr.toFixed(2)}deg) scale(${cz.toFixed(4)}) translate(${(-cx).toFixed(1)}px, ${(-cy).toFixed(1)}px)`,
         }}
       >
-        {/* Subtle Warm Whiteboard Paper Texture Covering Whole Mural */}
         <div
           style={{
             position: "absolute",
@@ -163,12 +149,10 @@ export const WorldWhiteboard: React.FC = () => {
           />
         </div>
 
-        {/* Layer 1: Handwritten Typography & Real Pexels Ink-Sketch Artwork (permanent on board!) */}
         {beats.map((b) => (
           <BeatOverlay key={b.id} beat={b} theme={theme} s={s} language={PLAN.language || "en"} />
         ))}
 
-        {/* Layer 2: ALL Live-Sketched Hand-Drawn SVG Ink Strokes (permanent on board!) */}
         <svg
           width={boardW + 1200}
           height={boardH + 1200}
@@ -193,13 +177,10 @@ export const WorldWhiteboard: React.FC = () => {
               />
             );
           })}
-
-          {/* Layer 3: Realistic Illustrated Artist Hand Holding Marker Pen */}
           <MarkerHand x={handX} y={handY} inkColor={handColor} lifted={handLifted} opacity={handOp} />
         </svg>
       </div>
 
-      {/* Subtle Soft Studio Overhead Whiteboard Vignette */}
       <AbsoluteFill
         style={{
           background: "radial-gradient(ellipse 84% 80% at 50% 48%, rgba(255,255,255,0) 64%, rgba(20,24,34,0.12) 100%)",

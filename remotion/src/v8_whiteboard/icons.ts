@@ -1,5 +1,4 @@
-// UNDERCURRENT V8 — 24 Multi-Stroke Hand-Drawn Whiteboard Illustrations (0..100 local space)
-// Every icon is built from authentic multi-stroke polylines so the Artist Hand draws them line-by-line!
+// UNDERCURRENT V8.1 — 26 Multi-Stroke Hand-Drawn Whiteboard Illustrations (0..100 local space)
 
 import { Pt } from "./rough";
 
@@ -24,7 +23,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [3, 4, 5, 6, 7, 8],
   },
-
   brain: {
     strokes: [
       [[48, 24], [36, 18], [22, 24], [14, 38], [16, 54], [24, 68], [38, 74], [48, 70]],
@@ -38,7 +36,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [3, 4],
   },
-
   clock: {
     strokes: [
       circlePts(50, 52, 36, 36),
@@ -47,12 +44,9 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
       [[50, 52], [68, 56]],
       [[26, 20], [36, 12]],
       [[74, 20], [64, 12]],
-      [[50, 18], [50, 22]],
-      [[50, 82], [50, 86]],
     ],
     accentIdx: [2, 3],
   },
-
   money: {
     strokes: [
       [[14, 32], [86, 32], [86, 72], [14, 72], [14, 32]],
@@ -64,7 +58,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 3],
   },
-
   coins: {
     strokes: [
       circlePts(36, 30, 20, 8),
@@ -77,7 +70,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [0, 4],
   },
-
   rocket: {
     strokes: [
       [[50, 10], [64, 28], [66, 60], [50, 70], [34, 60], [36, 28], [50, 10]],
@@ -89,7 +81,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [1, 4, 5],
   },
-
   scales: {
     strokes: [
       [[50, 16], [50, 84]],
@@ -102,7 +93,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 4, 6],
   },
-
   globe: {
     strokes: [
       circlePts(50, 50, 38, 38),
@@ -115,7 +105,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [1, 6],
   },
-
   gears: {
     strokes: [
       circlePts(38, 54, 22, 22),
@@ -128,7 +117,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [1, 6, 7],
   },
-
   magnifier: {
     strokes: [
       circlePts(42, 42, 26, 26),
@@ -139,7 +127,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 3, 4],
   },
-
   chart_up: {
     strokes: [
       [[14, 16], [14, 84], [88, 84]],
@@ -151,7 +138,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [1, 2],
   },
-
   chart_down: {
     strokes: [
       [[14, 16], [14, 84], [88, 84]],
@@ -160,7 +146,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [1, 2],
   },
-
   lock: {
     strokes: [
       [[24, 46], [76, 46], [76, 86], [24, 86], [24, 46]],
@@ -170,7 +155,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 3],
   },
-
   hourglass: {
     strokes: [
       [[24, 14], [76, 14]],
@@ -182,7 +166,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [4, 5],
   },
-
   mountain: {
     strokes: [
       [[10, 82], [44, 22], [76, 82], [10, 82]],
@@ -192,7 +175,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [3],
   },
-
   city: {
     strokes: [
       [[12, 84], [12, 38], [34, 38], [34, 84]],
@@ -200,12 +182,9 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
       [[62, 84], [62, 44], [88, 44], [88, 84]],
       [[8, 84], [92, 84]],
       [[42, 30], [54, 30]], [[42, 42], [54, 42]], [[42, 54], [54, 54]],
-      [[18, 50], [28, 50]], [[18, 62], [28, 62]],
-      [[68, 56], [80, 56]],
     ],
     accentIdx: [4, 5, 6],
   },
-
   factory: {
     strokes: [
       [[14, 84], [14, 48], [36, 62], [36, 48], [58, 62], [58, 48], [86, 48], [86, 84], [14, 84]],
@@ -215,7 +194,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 3],
   },
-
   book: {
     strokes: [
       [[14, 24], [50, 32], [50, 82], [14, 74], [14, 24]],
@@ -225,7 +203,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 4],
   },
-
   megaphone: {
     strokes: [
       [[20, 44], [68, 22], [68, 72], [20, 56], [20, 44]],
@@ -236,14 +213,12 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 3, 4],
   },
-
   lightning: {
     strokes: [
       [[56, 10], [26, 52], [48, 52], [38, 90], [74, 44], [52, 44], [56, 10]],
     ],
     accentIdx: [0],
   },
-
   trophy: {
     strokes: [
       [[28, 20], [72, 20], [66, 52], [50, 62], [34, 52], [28, 20]],
@@ -254,7 +229,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [0],
   },
-
   shield: {
     strokes: [
       [[50, 12], [82, 24], [78, 56], [50, 88], [22, 56], [18, 24], [50, 12]],
@@ -262,7 +236,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [1],
   },
-
   target: {
     strokes: [
       circlePts(50, 50, 36, 36),
@@ -273,8 +246,15 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [2, 3, 4],
   },
-
-  // Expressive Stick/Doodle Character (drawn stroke-by-stroke!)
+  spotlight_eye: {
+    strokes: [
+      [[10, 50], [32, 26], [68, 26], [90, 50], [68, 74], [32, 74], [10, 50]],
+      circlePts(50, 50, 16, 16),
+      circlePts(50, 50, 6, 6),
+      [[50, 8], [50, 16]], [[24, 14], [28, 20]], [[76, 14], [72, 20]],
+    ],
+    accentIdx: [1, 2, 3, 4, 5],
+  },
   person_explain: {
     strokes: [
       circlePts(50, 22, 13, 14),
@@ -288,7 +268,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [5],
   },
-
   person_aha: {
     strokes: [
       circlePts(50, 24, 13, 14),
@@ -303,7 +282,6 @@ export const HAND_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[] 
     ],
     accentIdx: [9, 10, 11],
   },
-
   person_curious: {
     strokes: [
       circlePts(50, 24, 13, 14),
@@ -324,7 +302,6 @@ export function getHandIcon(name?: string) {
   if (!name) return HAND_ICONS.lightbulb;
   const k = name.toLowerCase().trim();
   if (k in HAND_ICONS) return HAND_ICONS[k];
-  // Fuzzy match
   for (const key of Object.keys(HAND_ICONS)) {
     if (k.includes(key) || key.includes(k)) return HAND_ICONS[key];
   }
