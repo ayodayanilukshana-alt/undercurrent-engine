@@ -188,7 +188,6 @@ def build_v9_episode(
         thumb_style=thumb_style,
         length_mode=length_mode,
         language=language,
-        preferred_style=thumb_style,
     )
     open(os.path.join(work_dir, "storyboard.json"), "w", encoding="utf-8").write(json.dumps(sb, indent=2, ensure_ascii=False))
 
@@ -213,6 +212,7 @@ def build_v9_episode(
         episode_id=episode_id,
         seed=seed,
         language=language,
+        preferred_style=thumb_style,
     )
     th.update(art_res)
     sb["thumbnail"] = th

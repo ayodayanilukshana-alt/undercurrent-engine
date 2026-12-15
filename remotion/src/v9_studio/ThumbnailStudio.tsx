@@ -10,7 +10,7 @@
 import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
 import PLAN_RAW from "./v9_plan.json";
-import { CharacterPoseId, ThumbPanelSpec, V9Plan, WhiteboardPropId } from "./types";
+import { CharacterPoseId, V9Plan, WhiteboardPropId } from "./types";
 import { WhiteboardCharacter, WhiteboardProp } from "./ComicArtKit";
 import { ptsToPath, roughArrow } from "./vector_engine";
 import { MarkerHand } from "./HandRig";
