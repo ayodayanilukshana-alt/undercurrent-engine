@@ -1,0 +1,64 @@
+{
+  "fps": 24,
+  "durationInFrames": 120,
+  "durationSeconds": 5.0,
+  "episode_id": "ep1",
+  "topic": "Sample Topic",
+  "angle": "Sample Angle",
+  "language": "en",
+  "palette": {
+    "id": "classic_rsa",
+    "name": "Classic RSA",
+    "boardBg": "#faf9f5",
+    "ink": "#1a1f28",
+    "inkSoft": "#475569",
+    "accent": "#d62828",
+    "accent2": "#1d4ed8",
+    "gold": "#d97706",
+    "highlighter": "rgba(253, 224, 71, 0.58)",
+    "darkBg": "#0f172a"
+  },
+  "audioFile": "v9/mix.wav",
+  "boardSize": {
+    "width": 9600,
+    "height": 6400
+  },
+  "camera": [
+    {
+      "t": 0,
+      "x": 1250,
+      "y": 820,
+      "z": 1,
+      "r": 0
+    },
+    {
+      "t": 5,
+      "x": 1250,
+      "y": 820,
+      "z": 1.04,
+      "r": 0
+    }
+  ],
+  "beats": [
+    {
+      "id": "b0",
+      "layout": "custom_doodle_stage",
+      "x": 1250,
+      "y": 820,
+      "start_s": 0,
+      "end_s": 5,
+      "headline": "WHY IDEAS STICK",
+      "fallback_icon": "lightbulb"
+    }
+  ],
+  "thumbnail": {
+    "style": "cinematic_photo_sketch_split",
+    "badge": "VIRAL PSYCHOLOGY",
+    "line1": "WHY YOUR BRAIN",
+    "line2": "GETS TRICKED",
+    "shock_number": "99% FAIL",
+    "left_tag": "ILLUSION",
+    "right_tag": "REALITY",
+    "hero_icon": "brain"
+  }
+}

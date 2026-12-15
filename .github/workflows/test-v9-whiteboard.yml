@@ -1,0 +1,159 @@
+name: test-v9-whiteboard
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_mode:
+        description: "AI invents 3 totally different viral episodes + 3 unique High-CTR thumbnails in parallel, OR 1 single video"
+        required: true
+        type: choice
+        default: "3_distinct_ai_videos"
+        options:
+          - 3_distinct_ai_videos
+          - single_video
+      topic_or_hint:
+        description: "Leave 'auto' so AI invents 3 brand-new viral topics, or type a niche hint / single topic"
+        required: true
+        default: "auto"
+      length:
+        description: "Video length ('sample_60s' = fast 16-beat ~55s preview, 'full_8min' = full 42-beat 8-min documentary)"
+        required: true
+        type: choice
+        default: "sample_60s"
+        options:
+          - sample_60s
+          - full_8min
+      language:
+        description: "Narration & handwriting language"
+        required: true
+        type: choice
+        default: "en"
+        options:
+          - en
+          - si
+
+jobs:
+  ai-brainstorm-episodes:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: plan
+        env:
+          PYTHONPATH: "."
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          MAT=$(python engine/v9_studio/run_v9_studio.py --emit-matrix "${{ inputs.batch_mode }}" --topic "${{ inputs.topic_or_hint }}")
+          echo "AI-invented episodes matrix: $MAT"
+          echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
+
+  render-episode:
+    needs: ai-brainstorm-episodes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        ep: ${{ fromJson(needs.ai-brainstorm-episodes.outputs.matrix) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Cache Piper TTS neural voice
+        uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v9-piper-ryan-high-v1
+
+      - name: Install Python, FFmpeg, Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion
+          npm ci || npm install
+
+      - name: Build Dynamic AI Whiteboard Episode + Custom SVG Drawings + High-CTR Thumbnail
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: |
+          python -u engine/v9_studio/run_v9_studio.py \
+            --episode-id "${{ matrix.ep.episode_id }}" \
+            --slot-idx "${{ matrix.ep.slot_idx }}" \
+            --topic "${{ matrix.ep.topic }}" \
+            --angle "${{ matrix.ep.angle }}" \
+            --opening-layout "${{ matrix.ep.opening_layout }}" \
+            --ending-layout "${{ matrix.ep.ending_layout }}" \
+            --thumb-style "${{ matrix.ep.thumb_style }}" \
+            --palette-id "${{ matrix.ep.palette_id }}" \
+            --voice "${{ matrix.ep.voice }}" \
+            --length "${{ inputs.length }}" \
+            --language "${{ inputs.language }}"
+
+      - name: Typecheck Remotion V9 Studio
+        run: |
+          cd remotion
+          npx tsc --noEmit
+
+      - name: Render 1280x720 High-CTR Thumbnail + 1080p 24fps Fast-Cut Whiteboard Video
+        run: |
+          mkdir -p out
+          cd remotion
+          npx remotion still src/v9_studio/index.ts V9Thumbnail "../out/thumb_${{ matrix.ep.episode_id }}.png" \
+            --gl=angle
+
+          npx remotion render src/v9_studio/index.ts V9Whiteboard "../out/v9_${{ matrix.ep.episode_id }}_raw.mp4" \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=4 \
+            --gl=angle
+          cd ..
+
+          ffmpeg -nostdin -y -v error -i "out/v9_${{ matrix.ep.episode_id }}_raw.mp4" \
+            -c:v libx264 -crf 23 -maxrate 4000k -bufsize 8000k -preset medium -pix_fmt yuv420p \
+            -c:a aac -b:a 192k -movflags +faststart \
+            "out/v9_${{ matrix.ep.episode_id }}.mp4"
+
+          ls -lh "out/thumb_${{ matrix.ep.episode_id }}.png" "out/v9_${{ matrix.ep.episode_id }}.mp4"
+
+      - name: Generate 4x3 Contact Sheet
+        run: |
+          python -u engine/v9_studio/run_v9_studio.py --verify-sheet "out/v9_${{ matrix.ep.episode_id }}.mp4" "out/sheet_${{ matrix.ep.episode_id }}.jpg"
+
+      - name: Upload Episode Video + High-CTR Thumbnail + Contact Sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: v9-episode-${{ matrix.ep.episode_id }}
+          path: |
+            out/v9_${{ matrix.ep.episode_id }}.mp4
+            out/thumb_${{ matrix.ep.episode_id }}.png
+            out/sheet_${{ matrix.ep.episode_id }}.jpg
+          retention-days: 7

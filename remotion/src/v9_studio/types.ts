@@ -1,0 +1,113 @@
+// UNDERCURRENT V9 — True AI-Directed Fast-Cut Whiteboard & Motion Graphics Studio
+
+export type SceneLayoutId =
+  | "custom_doodle_stage"     // AI-authored custom multi-path SVG illustration + dynamic labels
+  | "sketch_to_color_hero"    // Real photo converted to ink sketch, drawn on board, then revealed in vivid color
+  | "kinetic_stat_burst"      // Fast-cut motion graphics giant rolling counter + animated bar/gauge + marker circle
+  | "split_contrast_board"    // Fast split-screen comparison (Myth vs Reality / Before vs After) with custom sketches
+  | "comic_action_panels"     // 3 rapid comic-strip panels snapping in left -> center -> right
+  | "flow_chain_arrows"       // 3-step cause -> mechanism -> breakthrough linked by curved marker arrows
+  | "radial_mind_explosion"   // Central circled idea exploding outward into 4 illustrated nodes
+  | "iceberg_depth_reveal"    // Surface vs. Deep Underwater/Hidden Reality cross-section diagram
+  | "bold_motion_statement"   // High-impact kinetic typography + highlighter marker sweeps + animated icon
+  | "mural_zoom_finale";      // Classic RSA Animate pullback revealing the whole hand-drawn canvas
+
+export type ThumbStyleId =
+  | "cinematic_photo_sketch_split"
+  | "dark_spotlight_mystery"
+  | "giant_stat_paradox"
+  | "iceberg_layer_reveal"
+  | "before_after_contrast";
+
+export interface AIDrawPath {
+  d: string;                  // Valid SVG path string inside 0..400 x 0..400 local coordinate space!
+  color?: "ink" | "accent" | "accent2" | "gold";
+  width?: number;
+  fill?: string;
+}
+
+export interface BeatPhotoAsset {
+  sketchSrc: string;
+  colorSrc: string;
+  aspect: number;
+  caption?: string;
+}
+
+export interface V9Beat {
+  id: string;
+  layout: SceneLayoutId;
+  x: number;
+  y: number;
+  start_s: number;
+  end_s: number;
+  kicker?: string;
+  headline: string;
+  subtext?: string;
+  highlight_words?: string[];
+  custom_paths?: AIDrawPath[];
+  fallback_icon?: string;
+  fallback_icon2?: string;
+  fallback_icon3?: string;
+  stat_from?: number;
+  stat_to?: number;
+  stat_prefix?: string;
+  stat_suffix?: string;
+  stat_unit?: string;
+  bars?: { label: string; value: number; display?: string; highlight?: boolean }[];
+  panels?: { title: string; sub?: string; icon?: string }[];
+  left_box?: { title: string; points: string[]; icon?: string };
+  right_box?: { title: string; points: string[]; icon?: string };
+  spokes?: { label: string; icon?: string }[];
+  asset?: BeatPhotoAsset;
+  reveal_color?: boolean;
+}
+
+export interface CamKey {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  r?: number;
+}
+
+export interface V9Palette {
+  id: string;
+  name: string;
+  boardBg: string;
+  ink: string;
+  inkSoft: string;
+  accent: string;
+  accent2: string;
+  gold: string;
+  highlighter: string;
+  darkBg: string;
+}
+
+export interface V9ThumbnailSpec {
+  style: ThumbStyleId;
+  badge: string;
+  line1: string;
+  line2: string;
+  shock_number: string;
+  left_tag: string;
+  right_tag: string;
+  hero_icon: string;
+  custom_paths?: AIDrawPath[];
+  hero_asset?: BeatPhotoAsset;
+}
+
+export interface V9Plan {
+  fps: number;
+  durationInFrames: number;
+  durationSeconds: number;
+  episode_id: string;
+  topic: string;
+  angle: string;
+  language: string;
+  palette: V9Palette;
+  audioFile: string;
+  boardSize: { width: number; height: number };
+  camera: CamKey[];
+  beats: V9Beat[];
+  thumbnail: V9ThumbnailSpec;
+}
