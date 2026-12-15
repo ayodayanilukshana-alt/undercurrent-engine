@@ -94,7 +94,12 @@ def _try_pollinations_flux(art_prompt: str, out_path: str, seed: int = 42) -> bo
             return False
         open(out_path, "wb").write(blob)
         if _validate_image_file(out_path):
-            print(f"[v9.1/thumb] AI illustration ok via Pollinations Flux ({len(blob):,} bytes)", file=sys.stderr, flush=True)
+            # Auto-crop 10% off bottom & right to cleanly remove any corner badge/watermark
+            with Image.open(out_path) as im:
+                w, h = im.size
+                cropped = im.crop((0, 0, int(w * 0.92), int(h * 0.89))).convert("RGB")
+                cropped.save(out_path, format="JPEG", quality=93)
+            print(f"[v9.2/thumb] AI illustration ok & watermark-cropped via Pollinations Flux", file=sys.stderr, flush=True)
             return True
     except Exception as exc:
         print(f"[v9.1/thumb] Pollinations skipped ({str(exc)[:90]})", file=sys.stderr, flush=True)

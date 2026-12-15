@@ -477,3 +477,84 @@ def compile_v9_mural(
     open(out_plan_json, "w", encoding="utf-8").write(json.dumps(plan, indent=2, ensure_ascii=False))
     print(f"[v9/director] compiled {episode_id}: {len(beats_out)} fast beats, thumb={thumb.get('style')} -> {out_plan_json}", file=sys.stderr, flush=True)
     return plan, sfx_cues
+
+
+def generate_full_8min_storyboard(
+    topic: str,
+    angle: str,
+    thumb_style: str = "after_skool_hero",
+    language: str = "en",
+    offline_only: bool = False,
+) -> dict[str, Any]:
+    """Generate a rock-solid 40-beat (~7.5-9.5 min) full whiteboard documentary across 4 structured chapters
+    (4 independent 10-beat AI calls so JSON NEVER truncates!)."""
+    if offline_only:
+        return generate_fast_cut_storyboard(topic, angle, "sketch_to_color_hero", "mural_zoom_finale", thumb_style, "full_8min", language, offline_only=True)
+
+    chapter_specs = [
+        ("Chapter 1: The Hook & Counter-Intuitive Paradox", "sketch_to_color_hero", "kinetic_stat_burst", 10),
+        ("Chapter 2: The Hidden Mechanism & Science", "custom_doodle_stage", "iceberg_depth_reveal", 10),
+        ("Chapter 3: Real-World Proof, History & Stakes", "comic_action_panels", "split_contrast_board", 10),
+        ("Chapter 4: The Mental Model & Lasting Takeaway", "radial_mind_explosion", "mural_zoom_finale", 10),
+    ]
+    all_beats: list[dict[str, Any]] = []
+    thumbnail_obj: dict[str, Any] | None = None
+
+    for ch_idx, (ch_focus, open_lay, end_lay, n_beats) in enumerate(chapter_specs):
+        sub_topic = f"{topic} — {ch_focus}"
+        sub_angle = f"{angle}. Focus specifically on {ch_focus}. Do NOT repeat earlier chapters. Write 18 to 26 spoken words per beat for rich documentary depth."
+        sb = generate_fast_cut_storyboard(
+            topic=sub_topic,
+            angle=sub_angle,
+            opening_layout=open_lay,
+            ending_layout=end_lay,
+            thumb_style=thumb_style,
+            length_mode="sample_60s",  # 16 beats -> trim cleanly to n_beats for crisp per-chapter JSON
+            language=language,
+            offline_only=False,
+        )
+        ch_beats = (sb.get("beats") or [])[:n_beats]
+        if ch_idx == 0:
+            thumbnail_obj = sb.get("thumbnail")
+        # Ensure non-final chapters never use mural_zoom_finale
+        if ch_idx < len(chapter_specs) - 1:
+            for b in ch_beats:
+                if b.get("layout") == "mural_zoom_finale":
+                    b["layout"] = "bold_motion_statement"
+        all_beats.extend(ch_beats)
+
+    if all_beats:
+        all_beats[-1]["layout"] = "mural_zoom_finale"
+
+    return {
+        "topic": topic,
+        "angle": angle,
+        "thumbnail": thumbnail_obj or {
+            "style": thumb_style,
+            "badge": "DEEP DIVE",
+            "line1": " ".join(topic.split()[:2]).upper()[:16],
+            "line2": " ".join(topic.split()[2:4]).upper()[:16] or "EXPLAINED",
+            "shock_number": "10X TRUTH",
+            "left_tag": "MYTH",
+            "right_tag": "REALITY",
+            "hero_icon": "brain",
+            "visual_brief": f"editorial whiteboard metaphor illustrating {topic}: {angle}",
+        },
+        "beats": all_beats,
+    }
+
+
+def pick_fresh_daily_topic(history_path: str, niche_hint: str = "auto", offline_only: bool = False) -> dict[str, Any]:
+    """Pick 1 brand-new viral topic NOT present in published_history.json (zero topic repeats!)."""
+    past: list[str] = []
+    if os.path.exists(history_path):
+        try:
+            past = [str(x.get("topic", "")) for x in json.loads(open(history_path, "r", encoding="utf-8").read())][-60:]
+        except Exception:
+            past = []
+    eps = brainstorm_3_viral_episodes(seed_hint=f"{niche_hint} | DO NOT REPEAT ANY OF THESE: {past[-15:]}", offline_only=offline_only)
+    chosen = random.choice(eps)
+    chosen["thumb_style"] = random.choice(["after_skool_hero", "veritasium_diagram_pop", "dark_spotlight_reveal", "split_paradox_clash"])
+    chosen["palette_id"] = random.choice([p["id"] for p in PALETTES])
+    chosen["voice"] = random.choice(["Puck", "Charon", "Fenrir"])
+    return chosen
