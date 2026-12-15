@@ -19,14 +19,38 @@ import {
 import { getSketchIcon } from "./icons";
 
 export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-export const hasSinhala = (t?: string) => !!t && /[\u0D80-\u0DFF]/.test(t);
 
-export const handFont = (txt: string, bold = false, lang = "en"): string => {
+/** Coerce ANY malformed LLM JSON value (number, array, object, null) into a clean string — prevents `text.split is not a function` forever! */
+export function safeStr(val: unknown, fallback = ""): string {
+  if (typeof val === "string") return val;
+  if (typeof val === "number" || typeof val === "boolean") return String(val);
+  if (Array.isArray(val)) return val.map((v) => safeStr(v)).filter(Boolean).join(" ");
+  if (val && typeof val === "object") {
+    const o = val as Record<string, unknown>;
+    for (const k of ["text", "label", "title", "value", "name"]) {
+      if (o[k] !== undefined && o[k] !== null) return safeStr(o[k], fallback);
+    }
+  }
+  return fallback;
+}
+
+export function safeStrList(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map((v) => safeStr(v).trim()).filter(Boolean);
+  const s = safeStr(val).trim();
+  return s ? [s] : [];
+}
+
+export const hasSinhala = (t?: unknown) => {
+  const s = safeStr(t);
+  return !!s && /[\u0D80-\u0DFF]/.test(s);
+};
+
+export const handFont = (txt: unknown, bold = false, lang = "en"): string => {
   if (hasSinhala(txt) || lang === "si") return "'V9Sinhala', sans-serif";
   return bold ? "'V9Brush', 'V9Hand', cursive" : "'V9Hand', 'Comic Sans MS', cursive";
 };
 
-export const impactFont = (txt: string, lang = "en"): string => {
+export const impactFont = (txt: unknown, lang = "en"): string => {
   if (hasSinhala(txt) || lang === "si") return "'V9Sinhala', sans-serif";
   return "'V9Impact', 'Oswald', Impact, sans-serif";
 };
@@ -226,19 +250,19 @@ export function buildV9BeatStrokes(beat: V9Beat, pal: V9Palette, seed: number): 
 }
 
 const HandwrittenLine: React.FC<{
-  text: string;
+  text: unknown;
   tStart: number;
   dur: number;
   s: number;
   pal: V9Palette;
   language: string;
-  highlightWords?: string[];
+  highlightWords?: unknown;
   fontSize?: number;
   bold?: boolean;
   align?: "left" | "center" | "right";
   color?: string;
 }> = ({
-  text,
+  text: rawText,
   tStart,
   dur,
   s,
@@ -250,9 +274,12 @@ const HandwrittenLine: React.FC<{
   align = "center",
   color,
 }) => {
+  const text = safeStr(rawText).trim();
   if (!text || s < tStart) return null;
   const words = text.split(/\s+/).filter(Boolean);
-  const hlSet = new Set(highlightWords.map((w) => w.toLowerCase().replace(/[^a-z0-9\u0D80-\u0DFF]/g, "")));
+  if (words.length === 0) return null;
+  const hlList = safeStrList(highlightWords);
+  const hlSet = new Set(hlList.map((w) => w.toLowerCase().replace(/[^a-z0-9\u0D80-\u0DFF]/g, "")));
   const p = interpolate(s, [tStart, tStart + Math.max(0.28, dur)], [0, words.length], clamp);
 
   return (
@@ -399,8 +426,10 @@ export const V9BeatOverlay: React.FC<{
       { label: "AFTER", value: 94, display: "94", highlight: true },
     ]).slice(0, 4);
     const slotW = 840 / bars.length;
+    const sFrom = Number.isFinite(Number(beat.stat_from)) ? Number(beat.stat_from) : 0;
+    const sTo = Number.isFinite(Number(beat.stat_to)) ? Number(beat.stat_to) : 100;
     const rollVal = Math.round(
-      interpolate(s, [start_s + 0.12, start_s + Math.max(0.5, dur * 0.58)], [Number(beat.stat_from ?? 0), Number(beat.stat_to ?? 100)], clamp)
+      interpolate(s, [start_s + 0.12, start_s + Math.max(0.5, dur * 0.58)], [sFrom, sTo], clamp)
     );
     return (
       <div style={{ position: "absolute", left: x - 780, top: y - 410, width: 1560, height: 820, pointerEvents: "none" }}>
@@ -409,7 +438,7 @@ export const V9BeatOverlay: React.FC<{
         </div>
         {bars.map((b, i) => (
           <div key={i} style={{ position: "absolute", left: 300 + i * slotW, top: 675, width: Math.min(200, slotW - 10) }}>
-            <HandwrittenLine text={`${b.label} (${b.display || b.value})`} tStart={start_s + 0.25 + i * 0.25} dur={0.55} s={s} pal={pal} language={language} fontSize={32} bold={!!b.highlight} color={b.highlight ? pal.accent : pal.ink} />
+            <HandwrittenLine text={`${safeStr(b?.label, "ITEM")} (${safeStr(b?.display ?? b?.value)})`} tStart={start_s + 0.25 + i * 0.25} dur={0.55} s={s} pal={pal} language={language} fontSize={32} bold={!!b.highlight} color={b.highlight ? pal.accent : pal.ink} />
           </div>
         ))}
         {/* Kinetic Motion-Graphics Counter Callout Badge */}
@@ -451,7 +480,7 @@ export const V9BeatOverlay: React.FC<{
         </div>
         <div style={{ position: "absolute", left: 70, top: 470, width: 580 }}>
           <HandwrittenLine text={L.title} tStart={start_s + 0.25} dur={0.6} s={s} pal={pal} language={language} fontSize={52} bold color={pal.accent2} />
-          {(L.points || []).slice(0, 2).map((pt, i) => (
+          {safeStrList(L.points).slice(0, 2).map((pt, i) => (
             <div key={i} style={{ marginTop: 12 }}>
               <HandwrittenLine text={`• ${pt}`} tStart={start_s + 0.55 + i * 0.3} dur={0.6} s={s} pal={pal} language={language} fontSize={34} />
             </div>
@@ -462,7 +491,7 @@ export const V9BeatOverlay: React.FC<{
         </div>
         <div style={{ position: "absolute", right: 70, top: 470, width: 580 }}>
           <HandwrittenLine text={R.title} tStart={start_s + 0.42} dur={0.6} s={s} pal={pal} language={language} fontSize={52} bold color={pal.accent} />
-          {(R.points || []).slice(0, 2).map((pt, i) => (
+          {safeStrList(R.points).slice(0, 2).map((pt, i) => (
             <div key={i} style={{ marginTop: 12 }}>
               <HandwrittenLine text={`• ${pt}`} tStart={start_s + 0.75 + i * 0.3} dur={0.6} s={s} pal={pal} language={language} fontSize={34} />
             </div>
@@ -487,7 +516,7 @@ export const V9BeatOverlay: React.FC<{
         </div>
         {panels.map((pn, idx) => (
           <div key={idx} style={{ position: "absolute", left: xs[idx], top: topY, width: 370 }}>
-            <HandwrittenLine text={pn.title} tStart={start_s + 0.25 + idx * (dur * 0.22)} dur={0.6} s={s} pal={pal} language={language} fontSize={40} bold color={idx === panels.length - 1 ? pal.accent : pal.ink} />
+            <HandwrittenLine text={typeof pn === "string" ? pn : safeStr(pn?.title ?? (pn as any)?.label)} tStart={start_s + 0.25 + idx * (dur * 0.22)} dur={0.6} s={s} pal={pal} language={language} fontSize={40} bold color={idx === panels.length - 1 ? pal.accent : pal.ink} />
             {pn.sub ? (
               <div style={{ marginTop: 6 }}>
                 <HandwrittenLine text={pn.sub} tStart={start_s + 0.42 + idx * (dur * 0.22)} dur={0.55} s={s} pal={pal} language={language} fontSize={28} color={pal.inkSoft} />
@@ -535,7 +564,7 @@ export const V9BeatOverlay: React.FC<{
         </div>
         {spokes.map((sp, i) => (
           <div key={i} style={{ position: "absolute", left: pos[i].left, top: pos[i].top, width: 320 }}>
-            <HandwrittenLine text={sp.label} tStart={start_s + 0.3 + i * (dur * 0.15)} dur={0.55} s={s} pal={pal} language={language} fontSize={36} bold />
+            <HandwrittenLine text={typeof sp === "string" ? sp : safeStr(sp?.label ?? (sp as any)?.title)} tStart={start_s + 0.3 + i * (dur * 0.15)} dur={0.55} s={s} pal={pal} language={language} fontSize={36} bold />
           </div>
         ))}
       </div>

@@ -161,8 +161,8 @@ export const SKETCH_ICONS: Record<string, { strokes: Pt[][]; accentIdx?: number[
   },
 };
 
-export function getSketchIcon(name?: string) {
-  if (!name) return SKETCH_ICONS.lightbulb;
+export function getSketchIcon(name?: unknown) {
+  if (typeof name !== "string" || !name.trim()) return SKETCH_ICONS.lightbulb;
   const k = name.toLowerCase().trim();
   if (k in SKETCH_ICONS) return SKETCH_ICONS[k];
   for (const key of Object.keys(SKETCH_ICONS)) {

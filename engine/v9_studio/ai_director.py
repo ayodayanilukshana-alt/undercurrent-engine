@@ -372,6 +372,126 @@ def _offline_storyboard(topic: str, angle: str, opening_layout: str, ending_layo
     }
 
 
+
+def _clean_str(val: Any, default: str = "") -> str:
+    if val is None:
+        return default
+    if isinstance(val, str):
+        return val.strip()
+    if isinstance(val, (int, float, bool)):
+        return str(val)
+    if isinstance(val, list):
+        return " ".join(_clean_str(x) for x in val if _clean_str(x)).strip() or default
+    if isinstance(val, dict):
+        for k in ("text", "label", "title", "value", "name"):
+            if val.get(k) is not None:
+                return _clean_str(val[k], default)
+    return default
+
+
+def _clean_str_list(val: Any) -> list[str]:
+    if isinstance(val, list):
+        return [_clean_str(x) for x in val if _clean_str(x)]
+    s = _clean_str(val)
+    return [s] if s else []
+
+
+def _clean_num(val: Any, default: float = 0.0) -> float:
+    try:
+        if isinstance(val, str):
+            m = re.search(r"-?\d+(?:\.\d+)?", val.replace(",", ""))
+            if m:
+                return float(m.group(0))
+        return float(val)
+    except Exception:
+        return default
+
+
+def _sanitize_beat_for_remotion(raw: dict[str, Any]) -> dict[str, Any]:
+    """Guarantee every beat written to v9_plan.json strictly conforms to TypeScript types."""
+    b = {k: v for k, v in raw.items() if k not in ("narration", "photo_query", "_asset_slot")}
+    b["headline"] = _clean_str(b.get("headline"), "KEY INSIGHT")
+    if "subtext" in b:
+        b["subtext"] = _clean_str(b.get("subtext"))
+    if "kicker" in b:
+        b["kicker"] = _clean_str(b.get("kicker"))
+    b["highlight_words"] = _clean_str_list(b.get("highlight_words"))
+    for ik in ("fallback_icon", "fallback_icon2", "fallback_icon3"):
+        if ik in b:
+            b[ik] = _clean_str(b.get(ik), "lightbulb")
+    for sk in ("stat_prefix", "stat_suffix", "stat_unit"):
+        if sk in b:
+            b[sk] = _clean_str(b.get(sk))
+    if "stat_from" in b:
+        b["stat_from"] = _clean_num(b.get("stat_from"), 0.0)
+    if "stat_to" in b:
+        b["stat_to"] = _clean_num(b.get("stat_to"), 100.0)
+
+    if "bars" in b:
+        bars_clean = []
+        for item in (b.get("bars") if isinstance(b.get("bars"), list) else []):
+            if isinstance(item, dict):
+                bars_clean.append({
+                    "label": _clean_str(item.get("label"), "ITEM"),
+                    "value": _clean_num(item.get("value"), 50.0),
+                    "display": _clean_str(item.get("display") if item.get("display") is not None else item.get("value")),
+                    "highlight": bool(item.get("highlight", False)),
+                })
+        b["bars"] = bars_clean
+
+    if "panels" in b:
+        panels_clean = []
+        for item in (b.get("panels") if isinstance(b.get("panels"), list) else []):
+            if isinstance(item, dict):
+                panels_clean.append({
+                    "title": _clean_str(item.get("title") or item.get("label"), "STEP"),
+                    "sub": _clean_str(item.get("sub")),
+                    "icon": _clean_str(item.get("icon"), "gears"),
+                })
+            elif _clean_str(item):
+                panels_clean.append({"title": _clean_str(item), "sub": "", "icon": "gears"})
+        b["panels"] = panels_clean
+
+    if "spokes" in b:
+        spokes_clean = []
+        for item in (b.get("spokes") if isinstance(b.get("spokes"), list) else []):
+            if isinstance(item, dict):
+                spokes_clean.append({
+                    "label": _clean_str(item.get("label") or item.get("title"), "NODE"),
+                    "icon": _clean_str(item.get("icon"), "target"),
+                })
+            elif _clean_str(item):
+                spokes_clean.append({"label": _clean_str(item), "icon": "target"})
+        b["spokes"] = spokes_clean
+
+    for bk in ("left_box", "right_box"):
+        if bk in b:
+            box = b.get(bk)
+            if isinstance(box, dict):
+                b[bk] = {
+                    "title": _clean_str(box.get("title"), "SIDE"),
+                    "points": _clean_str_list(box.get("points")),
+                    "icon": _clean_str(box.get("icon"), "lightbulb"),
+                }
+            elif _clean_str(box):
+                b[bk] = {"title": _clean_str(box), "points": [], "icon": "lightbulb"}
+            else:
+                b.pop(bk, None)
+
+    if "custom_paths" in b:
+        cp_clean = []
+        for cp in (b.get("custom_paths") if isinstance(b.get("custom_paths"), list) else []):
+            if isinstance(cp, dict) and isinstance(cp.get("d"), str) and cp["d"].strip():
+                cp_clean.append({
+                    "d": cp["d"].strip(),
+                    "color": _clean_str(cp.get("color"), "ink"),
+                    "width": _clean_num(cp.get("width"), 6.0),
+                })
+        b["custom_paths"] = cp_clean
+
+    return b
+
+
 def compile_v9_mural(
     storyboard: dict[str, Any],
     timings: list[dict[str, Any]],
@@ -419,7 +539,7 @@ def compile_v9_mural(
         dur = max(1.0, t1 - t0)
         lay = b["layout"]
 
-        obj = {k: v for k, v in b.items() if k not in ("narration", "photo_query", "_asset_slot")}
+        obj = _sanitize_beat_for_remotion(b)
         obj.update({"id": f"b{idx:02d}", "x": bx, "y": by, "start_s": round(t0, 3), "end_s": round(t1, 3)})
         aslot = b.get("_asset_slot")
         if aslot and aslot in assets_map:

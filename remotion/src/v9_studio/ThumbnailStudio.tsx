@@ -163,9 +163,9 @@ export const ThumbnailStudio: React.FC = () => {
   const lang = PLAN.language || "en";
   const th = PLAN.thumbnail;
 
-  const l1 = (th.line1 || "THE HIDDEN").trim().toUpperCase();
-  const l2 = (th.line2 || "TRUTH").trim().toUpperCase();
-  const num = (th.shock_number || "").trim().toUpperCase();
+  const l1 = String(th?.line1 ?? "THE HIDDEN").trim().toUpperCase();
+  const l2 = String(th?.line2 ?? "TRUTH").trim().toUpperCase();
+  const num = String(th?.shock_number ?? "").trim().toUpperCase();
   const showThirdLine = num.length > 0 && num.length <= 12 && !l1.includes(num) && !l2.includes(num);
 
   // ==========================================================================
