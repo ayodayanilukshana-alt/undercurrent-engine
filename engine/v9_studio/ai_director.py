@@ -7,7 +7,7 @@ ZERO hardcoded episode scripts or fixed templates! Every episode gets:
   4. Real Pixabay/Unsplash/Wikipedia photos converted into ink-sketches & full-color reveals
   5. A custom-matched High-CTR 1280x720 Thumbnail (`cinematic_photo_sketch_split`, `dark_spotlight_mystery`, `giant_stat_paradox`, `before_after_contrast`)."""
 from __future__ import annotations
-import json, os, random, re, urllib.request
+import json, os, random, re, sys, urllib.request
 from typing import Any
 
 PALETTES: list[dict[str, str]] = [
@@ -108,10 +108,10 @@ def _call_ai_json(prompt: str, temperature: float = 0.82, max_tokens: int = 8000
                     res = json.loads(r.read().decode("utf-8"))
                 parsed = _extract_json(res["choices"][0]["message"]["content"])
                 if parsed:
-                    print(f"[v9/ai] success via Relay:{model}", flush=True)
+                    print(f"[v9/ai] success via Relay:{model}", file=sys.stderr, flush=True)
                     return parsed
             except Exception as exc:
-                print(f"[v9/ai] Relay:{model} skipped ({str(exc)[:95]})", flush=True)
+                print(f"[v9/ai] Relay:{model} skipped ({str(exc)[:95]})", file=sys.stderr, flush=True)
 
     if gemini_key:
         for gm in ["gemini-2.5-flash", "gemini-2.0-flash"]:
@@ -123,10 +123,10 @@ def _call_ai_json(prompt: str, temperature: float = 0.82, max_tokens: int = 8000
                     res = json.loads(r.read().decode("utf-8"))
                 parsed = _extract_json(res["candidates"][0]["content"]["parts"][0]["text"])
                 if parsed:
-                    print(f"[v9/ai] success via Gemini:{gm}", flush=True)
+                    print(f"[v9/ai] success via Gemini:{gm}", file=sys.stderr, flush=True)
                     return parsed
             except Exception as exc:
-                print(f"[v9/ai] Gemini:{gm} skipped ({str(exc)[:95]})", flush=True)
+                print(f"[v9/ai] Gemini:{gm} skipped ({str(exc)[:95]})", file=sys.stderr, flush=True)
     return None
 
 
@@ -311,7 +311,7 @@ Return ONLY valid JSON:
                 "custom_paths": th.get("custom_paths") if isinstance(th.get("custom_paths"), list) else [],
                 "photo_query": th.get("photo_query") if isinstance(th.get("photo_query"), dict) else {"query": " ".join(topic.split()[:3]), "caption": "HERO"},
             }
-            print(f"[v9/ai] storyboard ready: {len(clean)} beats -> {[x['layout'] for x in clean]}", flush=True)
+            print(f"[v9/ai] storyboard ready: {len(clean)} beats -> {[x['layout'] for x in clean]}", file=sys.stderr, flush=True)
             return planned
 
     return _offline_storyboard(topic, angle, opening_layout, ending_layout, thumb_style, target_beats, language)
@@ -477,5 +477,5 @@ def compile_v9_mural(
     }
     os.makedirs(os.path.dirname(out_plan_json) or ".", exist_ok=True)
     open(out_plan_json, "w", encoding="utf-8").write(json.dumps(plan, indent=2, ensure_ascii=False))
-    print(f"[v9/director] compiled {episode_id}: {len(beats_out)} fast beats, thumb={thumb.get('style')} -> {out_plan_json}", flush=True)
+    print(f"[v9/director] compiled {episode_id}: {len(beats_out)} fast beats, thumb={thumb.get('style')} -> {out_plan_json}", file=sys.stderr, flush=True)
     return plan, sfx_cues

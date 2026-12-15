@@ -48,7 +48,7 @@ jobs:
           RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          MAT=$(python engine/v9_studio/run_v9_studio.py --emit-matrix "${{ inputs.batch_mode }}" --topic "${{ inputs.topic_or_hint }}")
+          MAT=$(python engine/v9_studio/run_v9_studio.py --emit-matrix "${{ inputs.batch_mode }}" --topic "${{ inputs.topic_or_hint }}" | tail -n 1 | tr -d '\r\n')
           echo "AI-invented episodes matrix: $MAT"
           echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
 
@@ -103,19 +103,30 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          EP_ID: ${{ matrix.ep.episode_id }}
+          EP_SLOT: ${{ matrix.ep.slot_idx }}
+          EP_TOPIC: ${{ matrix.ep.topic }}
+          EP_ANGLE: ${{ matrix.ep.angle }}
+          EP_OPEN: ${{ matrix.ep.opening_layout }}
+          EP_END: ${{ matrix.ep.ending_layout }}
+          EP_THUMB: ${{ matrix.ep.thumb_style }}
+          EP_PALETTE: ${{ matrix.ep.palette_id }}
+          EP_VOICE: ${{ matrix.ep.voice }}
+          EP_LEN: ${{ inputs.length }}
+          EP_LANG: ${{ inputs.language }}
         run: |
           python -u engine/v9_studio/run_v9_studio.py \
-            --episode-id "${{ matrix.ep.episode_id }}" \
-            --slot-idx "${{ matrix.ep.slot_idx }}" \
-            --topic "${{ matrix.ep.topic }}" \
-            --angle "${{ matrix.ep.angle }}" \
-            --opening-layout "${{ matrix.ep.opening_layout }}" \
-            --ending-layout "${{ matrix.ep.ending_layout }}" \
-            --thumb-style "${{ matrix.ep.thumb_style }}" \
-            --palette-id "${{ matrix.ep.palette_id }}" \
-            --voice "${{ matrix.ep.voice }}" \
-            --length "${{ inputs.length }}" \
-            --language "${{ inputs.language }}"
+            --episode-id "$EP_ID" \
+            --slot-idx "$EP_SLOT" \
+            --topic "$EP_TOPIC" \
+            --angle "$EP_ANGLE" \
+            --opening-layout "$EP_OPEN" \
+            --ending-layout "$EP_END" \
+            --thumb-style "$EP_THUMB" \
+            --palette-id "$EP_PALETTE" \
+            --voice "$EP_VOICE" \
+            --length "$EP_LEN" \
+            --language "$EP_LANG"
 
       - name: Typecheck Remotion V9 Studio
         run: |
