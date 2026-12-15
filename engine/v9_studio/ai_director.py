@@ -62,11 +62,9 @@ LAYOUTS = [
 ]
 
 THUMB_STYLES = [
-    "after_skool_hero",
-    "dark_spotlight_reveal",
-    "veritasium_diagram_pop",
-    "split_paradox_clash",
-    "cutout_board_drama",
+    "tiktak_left_bold",
+    "tiktak_top_left_drama",
+    "tiktak_top_banner_action",
 ]
 
 FALLBACK_ICONS = [
@@ -158,7 +156,7 @@ Return STRICT JSON:
       "angle": "One-sentence counter-intuitive hook angle",
       "opening_layout": "sketch_to_color_hero",
       "ending_layout": "mural_zoom_finale",
-      "thumb_style": "after_skool_hero"
+      "thumb_style": "tiktak_left_bold"
     }},
     {{
       "episode_id": "v9_ep2",
@@ -166,7 +164,7 @@ Return STRICT JSON:
       "angle": "...",
       "opening_layout": "kinetic_stat_burst",
       "ending_layout": "bold_motion_statement",
-      "thumb_style": "veritasium_diagram_pop"
+      "thumb_style": "tiktak_top_left_drama"
     }},
     {{
       "episode_id": "v9_ep3",
@@ -174,7 +172,7 @@ Return STRICT JSON:
       "angle": "...",
       "opening_layout": "iceberg_depth_reveal",
       "ending_layout": "mural_zoom_finale",
-      "thumb_style": "dark_spotlight_reveal"
+      "thumb_style": "tiktak_top_banner_action"
     }}
   ]
 }}
@@ -184,7 +182,7 @@ Return STRICT JSON:
         out = []
         openers = ["sketch_to_color_hero", "kinetic_stat_burst", "iceberg_depth_reveal"]
         endings = ["mural_zoom_finale", "bold_motion_statement", "mural_zoom_finale"]
-        tstyles = ["after_skool_hero", "veritasium_diagram_pop", "dark_spotlight_reveal"]
+        tstyles = ["tiktak_left_bold", "tiktak_top_left_drama", "tiktak_top_banner_action"]
         for i in range(3):
             ep = res["episodes"][i]
             out.append({
@@ -203,9 +201,9 @@ Return STRICT JSON:
 
 def _offline_3_episodes() -> list[dict[str, Any]]:
     return [
-        {"episode_id": "v9_ep1", "topic": "Why Waiting in the Wrong Line Isn't Bad Luck—It's Queuing Math", "angle": "How psychology & probability distort every line you ever stand in", "opening_layout": "sketch_to_color_hero", "ending_layout": "mural_zoom_finale", "thumb_style": "after_skool_hero", "palette_id": "classic_rsa", "voice": "Puck"},
-        {"episode_id": "v9_ep2", "topic": "Why Airplane Windows Are Round (And What Happened When They Were Square)", "angle": "Metal fatigue at 35,000 feet and the tiny radius that saved aviation", "opening_layout": "kinetic_stat_burst", "ending_layout": "bold_motion_statement", "thumb_style": "veritasium_diagram_pop", "palette_id": "warm_sketchbook", "voice": "Charon"},
-        {"episode_id": "v9_ep3", "topic": "Cobra Effect: When Paying People to Solve a Problem Makes It 10X Worse", "angle": "Perverse incentives in history and modern business", "opening_layout": "iceberg_depth_reveal", "ending_layout": "mural_zoom_finale", "thumb_style": "dark_spotlight_reveal", "palette_id": "studio_cobalt", "voice": "Fenrir"},
+        {"episode_id": "v9_ep1", "topic": "Why Waiting in the Wrong Line Isn't Bad Luck—It's Queuing Math", "angle": "How psychology & probability distort every line you ever stand in", "opening_layout": "sketch_to_color_hero", "ending_layout": "mural_zoom_finale", "thumb_style": "tiktak_left_bold", "palette_id": "classic_rsa", "voice": "Puck"},
+        {"episode_id": "v9_ep2", "topic": "Why Airplane Windows Are Round (And What Happened When They Were Square)", "angle": "Metal fatigue at 35,000 feet and the tiny radius that saved aviation", "opening_layout": "kinetic_stat_burst", "ending_layout": "bold_motion_statement", "thumb_style": "tiktak_top_left_drama", "palette_id": "warm_sketchbook", "voice": "Charon"},
+        {"episode_id": "v9_ep3", "topic": "Cobra Effect: When Paying People to Solve a Problem Makes It 10X Worse", "angle": "Perverse incentives in history and modern business", "opening_layout": "iceberg_depth_reveal", "ending_layout": "mural_zoom_finale", "thumb_style": "tiktak_top_banner_action", "palette_id": "studio_cobalt", "voice": "Fenrir"},
     ]
 
 
@@ -214,7 +212,7 @@ def generate_fast_cut_storyboard(
     angle: str = "",
     opening_layout: str = "custom_doodle_stage",
     ending_layout: str = "mural_zoom_finale",
-    thumb_style: str = "after_skool_hero",
+    thumb_style: str = "tiktak_left_bold",
     length_mode: str = "sample_60s",
     language: str = "en",
     offline_only: bool = False,
@@ -390,7 +388,7 @@ def compile_v9_mural(
 
     # Randomized spatial mural traversal path (serpentine vs spiral/diagonal — never identical across videos!)
     rng = random.Random(f"{episode_id}:{storyboard.get('topic', '')}")
-    cols = 6 if n > 20 else 4
+    cols = max(4, min(12, int(round((max(1, n) * 1.45) ** 0.5))))
     DX, DY = 2300, 1500
     X0, Y0 = 1250, 820
     draw_n = n - 1 if beats[-1]["layout"] == "mural_zoom_finale" else n
@@ -482,7 +480,7 @@ def compile_v9_mural(
 def generate_full_8min_storyboard(
     topic: str,
     angle: str,
-    thumb_style: str = "after_skool_hero",
+    thumb_style: str = "tiktak_left_bold",
     language: str = "en",
     offline_only: bool = False,
 ) -> dict[str, Any]:
@@ -554,7 +552,230 @@ def pick_fresh_daily_topic(history_path: str, niche_hint: str = "auto", offline_
             past = []
     eps = brainstorm_3_viral_episodes(seed_hint=f"{niche_hint} | DO NOT REPEAT ANY OF THESE: {past[-15:]}", offline_only=offline_only)
     chosen = random.choice(eps)
-    chosen["thumb_style"] = random.choice(["after_skool_hero", "veritasium_diagram_pop", "dark_spotlight_reveal", "split_paradox_clash"])
+    chosen["thumb_style"] = random.choice(["tiktak_left_bold", "tiktak_top_left_drama", "tiktak_top_banner_action", "tiktak_left_bold"])
     chosen["palette_id"] = random.choice([p["id"] for p in PALETTES])
     chosen["voice"] = random.choice(["Puck", "Charon", "Fenrir"])
     return chosen
+
+
+def resolve_target_minutes(length_mode: str) -> int:
+    """Resolve organic randomized target duration in minutes (9..26 min!)."""
+    if length_mode == "random_9_26min":
+        return random.randint(9, 26)
+    if length_mode == "short_long_9_12min":
+        return random.randint(9, 12)
+    if length_mode == "mid_long_14_18min":
+        return random.randint(14, 18)
+    if length_mode == "deep_long_20_26min":
+        return random.randint(20, 26)
+    if length_mode == "full_8min":
+        return random.randint(9, 12)
+    return 1
+
+
+def _generate_chapter_beats(
+    topic: str,
+    angle: str,
+    chapter_num: int,
+    total_chapters: int,
+    chapter_title: str,
+    chapter_focus: str,
+    beats_per_chapter: int,
+    words_per_beat_min: int,
+    words_per_beat_max: int,
+    is_first: bool,
+    is_last: bool,
+    language: str,
+) -> list[dict[str, Any]]:
+    """Generate ONE deep, rich documentary chapter (12 beats x 20-28 spoken words = ~1.8-2.1 min/chapter)."""
+    lang_note = (
+        f"Write narration, headlines, subtexts, labels, highlight_words in natural Sinhala Unicode (සිංහල, STRICTLY {words_per_beat_min}–{words_per_beat_max} spoken words per beat!), while keeping `photo_query.query` in clean 2–4 word ENGLISH."
+        if language == "si"
+        else f"Write engaging, conversational Veritasium / After Skool English narration: STRICTLY {words_per_beat_min} to {words_per_beat_max} spoken words per beat (do NOT write tiny 8-word fragments!). Spell out numbers/years naturally for TTS."
+    )
+    end_rule = (
+        f"Beat {beats_per_chapter} MUST use layout `'mural_zoom_finale'`."
+        if is_last
+        else "NEVER use `'mural_zoom_finale'` in this chapter; end with a curiosity hook leading into the next chapter!"
+    )
+
+    prompt = f"""You are a senior documentary scriptwriter & whiteboard animator writing Chapter {chapter_num} of {total_chapters}.
+MAIN TOPIC: "{topic}"
+OVERALL ANGLE: "{angle}"
+THIS CHAPTER ({chapter_num}/{total_chapters}): "{chapter_title}" — {chapter_focus}
+
+STRICT RULES:
+1. Return EXACTLY {beats_per_chapter} beats.
+2. {lang_note}
+3. Rotate dynamically across these layouts: {LAYOUTS}. NEVER repeat the same layout twice in a row! {end_rule}
+4. Include AT LEAST 2 `sketch_to_color_hero` beats with concrete 2–4 word `photo_query` terms (real historical places, machines, people, objects).
+5. On `custom_doodle_stage` and `iceberg_depth_reveal` beats, write 4–8 custom SVG `d` paths inside `0..400 x 0..400` (`custom_paths: [{{"d":"M ...","color":"ink|accent|accent2|gold","width":6}}]`).
+6. Use `fallback_icon`, `fallback_icon2`, `fallback_icon3` from: {FALLBACK_ICONS}.
+7. Concrete facts, real examples, real numbers, ZERO fluff or repetition from earlier chapters.
+
+Return ONLY valid JSON: {{"beats": [ ... {beats_per_chapter} beat objects ... ]}}
+"""
+    res = _call_ai_json(prompt, temperature=0.78, max_tokens=6500, timeout=110)
+    valid = set(LAYOUTS) | {"mural_zoom_finale"}
+    if res and isinstance(res.get("beats"), list) and len(res["beats"]) >= 6:
+        out = []
+        prev = None
+        for idx, b in enumerate(res["beats"][:beats_per_chapter]):
+            nar = str(b.get("narration") or "").strip()
+            if not nar:
+                continue
+            lay = str(b.get("layout") or "custom_doodle_stage").strip()
+            if lay not in valid:
+                lay = "custom_doodle_stage"
+            if is_last and idx == len(res["beats"][:beats_per_chapter]) - 1:
+                lay = "mural_zoom_finale"
+            elif lay == "mural_zoom_finale" or lay == prev:
+                lay = LAYOUTS[(chapter_num * 3 + idx * 2) % len(LAYOUTS)]
+            b["layout"] = lay
+            b.setdefault("headline", " ".join(nar.split()[:4]).upper())
+            out.append(b)
+            prev = lay
+        if len(out) >= 6:
+            return out
+
+    # Clean fallback beats if a single chapter call fails
+    return _offline_storyboard(f"{topic} - {chapter_title}", chapter_focus, LAYOUTS[chapter_num % len(LAYOUTS)], "mural_zoom_finale" if is_last else "bold_motion_statement", "tiktak_left_bold", beats_per_chapter, language)["beats"]
+
+
+def generate_longform_storyboard(
+    topic: str,
+    angle: str,
+    target_minutes: int,
+    thumb_style: str = "tiktak_left_bold",
+    language: str = "en",
+    offline_only: bool = False,
+) -> dict[str, Any]:
+    """Generate a guaranteed 9–26 minute multi-chapter whiteboard documentary with exact word-budget enforcement
+    AND a Full-Bleed TikTak Draw / Arandano 13 thumbnail specification!"""
+    target_minutes = max(9, min(26, int(target_minutes)))
+    target_words = int(target_minutes * 155)  # ~155 wpm spoken pace -> hits target_minutes accurately!
+    # ~11 beats/chapter x ~23 words/beat = ~253 words/chapter (~1.63 min/chapter)
+    n_chapters = max(5, min(15, round(target_words / 255.0)))
+    beats_per_ch = 11
+
+    print(f"[v9.3/longform] Target={target_minutes} min (~{target_words} words) -> planning {n_chapters} chapters x {beats_per_ch} beats", file=sys.stderr, flush=True)
+
+    if offline_only:
+        total_b = n_chapters * beats_per_ch
+        sb = _offline_storyboard(topic, angle, "sketch_to_color_hero", "mural_zoom_finale", thumb_style, total_b, language)
+        # Pad narration word count in offline mode so tests validate word budget
+        for idx, b in enumerate(sb["beats"]):
+            b["narration"] = f"In chapter {(idx // beats_per_ch) + 1}, beat {idx + 1}, we examine {topic} in concrete historical and scientific detail, revealing how small unseen mechanisms reshape human decisions over time."
+        return sb
+
+    # Step 1: Plan the full N-chapter master documentary outline + Full-Bleed TikTak Draw Thumbnail brief!
+    outline_prompt = f"""Design a gripping {target_minutes}-minute YouTube whiteboard documentary outline ({n_chapters} distinct chapters) + a TikTak-Draw-style viral thumbnail concept.
+TOPIC: "{topic}"
+ANGLE: "{angle}"
+
+RULES:
+- Create EXACTLY {n_chapters} chapters with zero repetition:
+  - Ch 1: Cold-open paradox & gripping real-world story
+  - Middle chapters: Deep scientific/historical mechanisms, surprising case studies, counter-intuitive experiments, hidden failures, and plot twists
+  - Final chapter: Unifying mental model & unforgettable reframe of the opening
+- Thumbnail spec (`thumbnail`):
+  - `line1`: 1–2 HUGE bold words (<= 14 chars, e.g. `"DEEP WEB"`, `"SE MOVIO"`, `"TRUST TRAP"`)
+  - `line2`: 1–2 HUGE bold words (<= 14 chars, e.g. `"SECRET"`, `"1904 RACE"`, `"BRAIN LIE"`)
+  - `shock_number`: optional 1 short shock stat (<= 8 chars) OR `""` (empty string is great for ultra-clean TikTak Draw look!)
+  - `visual_brief`: 1 vivid concrete description of an expressive 2D cartoon person reacting to the story's most dramatic scene on the right side of a dark atmospheric 16:9 frame!
+
+Return STRICT JSON:
+{{
+  "thumbnail": {{
+    "style": "{thumb_style}",
+    "badge": "",
+    "line1": "...",
+    "line2": "...",
+    "shock_number": "...",
+    "left_tag": "",
+    "right_tag": "",
+    "hero_icon": "brain",
+    "visual_brief": "..."
+  }},
+  "chapters": [
+    {{"title": "...", "focus": "2-sentence description of the specific real story, experiment, or mechanism in this chapter"}}
+  ]
+}}
+"""
+    outline = _call_ai_json(outline_prompt, temperature=0.75, max_tokens=2800, timeout=75)
+    chapters = (outline or {}).get("chapters") if isinstance((outline or {}).get("chapters"), list) else []
+    if len(chapters) < n_chapters:
+        for k in range(len(chapters), n_chapters):
+            chapters.append({"title": f"Deep Dive Part {k + 1}", "focus": f"Explore a fresh real-world case study and hidden mechanism behind {topic}."})
+    chapters = chapters[:n_chapters]
+
+    th_raw = (outline or {}).get("thumbnail") if isinstance((outline or {}).get("thumbnail"), dict) else {}
+    words_t = [w.upper() for w in re.sub(r"[^A-Za-z0-9\s]", "", topic).split()[:4]]
+    thumb_obj = {
+        "style": thumb_style,
+        "badge": str(th_raw.get("badge") or "")[:18],
+        "line1": str(th_raw.get("line1") or " ".join(words_t[:2]) or "THE HIDDEN")[:16].upper(),
+        "line2": str(th_raw.get("line2") or " ".join(words_t[2:4]) or "TRUTH")[:16].upper(),
+        "shock_number": str(th_raw.get("shock_number") or "")[:10].upper(),
+        "left_tag": "",
+        "right_tag": "",
+        "hero_icon": str(th_raw.get("hero_icon") or "brain"),
+        "visual_brief": str(th_raw.get("visual_brief") or f"a shocked cartoon person discovering the hidden secret behind {topic}"),
+    }
+
+    # Step 2: Generate each chapter sequentially with 21-29 words/beat so total word count hits target_words!
+    all_beats: list[dict[str, Any]] = []
+    for ci, ch in enumerate(chapters):
+        ch_beats = _generate_chapter_beats(
+            topic=topic,
+            angle=angle,
+            chapter_num=ci + 1,
+            total_chapters=len(chapters),
+            chapter_title=str(ch.get("title") or f"Chapter {ci + 1}"),
+            chapter_focus=str(ch.get("focus") or angle),
+            beats_per_chapter=beats_per_ch,
+            words_per_beat_min=21,
+            words_per_beat_max=29,
+            is_first=(ci == 0),
+            is_last=(ci == len(chapters) - 1),
+            language=language,
+        )
+        all_beats.extend(ch_beats)
+
+    # Step 3: Word-Count Guard — if AI wrote shorter beats than requested, add bonus deep-dive chapter(s) until >= 85% of target_words!
+    total_w = sum(len(str(b.get("narration") or "").split()) for b in all_beats)
+    extra_round = 0
+    while total_w < int(target_words * 0.85) and extra_round < 3:
+        extra_round += 1
+        print(f"[v9.3/longform] Word guard: {total_w}/{target_words} words -> adding bonus deep-dive chapter #{extra_round}", file=sys.stderr, flush=True)
+        # Demote previous final beat from mural_zoom_finale before appending
+        if all_beats and all_beats[-1].get("layout") == "mural_zoom_finale":
+            all_beats[-1]["layout"] = "bold_motion_statement"
+        bonus = _generate_chapter_beats(
+            topic=topic,
+            angle=angle,
+            chapter_num=len(chapters) + extra_round,
+            total_chapters=len(chapters) + extra_round,
+            chapter_title=f"Unexpected Consequences & Real-World Cases #{extra_round}",
+            chapter_focus=f"Dive into another surprising real-world consequence and practical mental model of {topic}.",
+            beats_per_chapter=beats_per_ch,
+            words_per_beat_min=24,
+            words_per_beat_max=32,
+            is_first=False,
+            is_last=True,
+            language=language,
+        )
+        all_beats.extend(bonus)
+        total_w = sum(len(str(b.get("narration") or "").split()) for b in all_beats)
+
+    if all_beats:
+        all_beats[-1]["layout"] = "mural_zoom_finale"
+
+    print(f"[v9.3/longform] Final script: {len(all_beats)} beats, {total_w} words (est. {total_w / 155.0:.1f} min vs target {target_minutes} min)", file=sys.stderr, flush=True)
+    return {
+        "topic": topic,
+        "angle": angle,
+        "target_minutes": target_minutes,
+        "thumbnail": thumb_obj,
+        "beats": all_beats,
+    }

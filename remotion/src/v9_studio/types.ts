@@ -13,11 +13,11 @@ export type SceneLayoutId =
   | "mural_zoom_finale";      // Classic RSA Animate pullback revealing the whole hand-drawn canvas
 
 export type ThumbStyleId =
+  | "tiktak_left_bold"
+  | "tiktak_top_left_drama"
+  | "tiktak_top_banner_action"
   | "after_skool_hero"
-  | "dark_spotlight_reveal"
-  | "split_paradox_clash"
-  | "veritasium_diagram_pop"
-  | "cutout_board_drama";
+  | "dark_spotlight_reveal";
 
 export interface AIDrawPath {
   d: string;                  // Valid SVG path string inside 0..400 x 0..400 local coordinate space!

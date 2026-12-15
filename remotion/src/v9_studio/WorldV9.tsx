@@ -141,9 +141,11 @@ export const WorldV9: React.FC = () => {
           />
         </div>
 
-        {beats.map((b) => (
-          <V9BeatOverlay key={b.id} beat={b} pal={pal} s={s} fps={fps} language={PLAN.language || "en"} />
-        ))}
+        {beats.map((b) => {
+          // Viewport culling for 9-26 min murals: when zoomed in, skip far off-screen beats for 5x faster render!
+          if (cz > 0.55 && (Math.abs(b.x - cx) > 3200 || Math.abs(b.y - cy) > 2200)) return null;
+          return <V9BeatOverlay key={b.id} beat={b} pal={pal} s={s} fps={fps} language={PLAN.language || "en"} />;
+        })}
 
         <svg
           width={boardW + 1400}
@@ -152,6 +154,10 @@ export const WorldV9: React.FC = () => {
         >
           {allStrokes.map((st, idx) => {
             if (s < st.tStart || st.color === "rgba(0,0,0,0)") return null;
+            if (cz > 0.55 && st.points.length > 0) {
+              const p0 = st.points[0];
+              if (Math.abs(p0[0] - cx) > 3300 || Math.abs(p0[1] - cy) > 2300) return null;
+            }
             const safeEnd = Math.max(st.tStart + 0.008, st.tEnd);
             const prog = interpolate(s, [st.tStart, safeEnd], [0, 1], clamp);
             return (

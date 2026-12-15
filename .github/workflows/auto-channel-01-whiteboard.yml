@@ -1,34 +1,37 @@
 name: auto-channel-01-whiteboard
 
 on:
-  schedule:
-    # Fires daily at 15:17 UTC = 10:17 AM US Eastern (EST) / 11:17 AM EDT (8:47 PM Sri Lanka)
-    # Finishes full 8-min parallel render in ~12 min and schedules video on YouTube for 4:00 PM US Eastern (inside 3:00 PM - 6:00 PM USA Afternoon)!
-    # TIP: For first 2 weeks on a brand-new channel, you can change `* * *` to `* * 1,3,5` (Mon/Wed/Fri) to warm up safely!
-    - cron: '17 15 * * *'
+  # SAFE TEST MODE: Daily cron is paused while you download & review locally so YouTube is NEVER spammed!
+  # Once approved, simply remove the `#` from the next 2 lines (use '17 15 * * 1,3,5' for Mon/Wed/Fri warm-up, then '17 15 * * *' for daily!):
+  # schedule:
+  #   - cron: '17 15 * * 1,3,5'
   workflow_dispatch:
     inputs:
       length:
-        description: "'full_8min' (40-beat full 8-min documentary via 6 parallel chunks) OR 'sample_60s' (quick test)"
+        description: "Randomized 9-26 min long-form documentary (or 'thumb_only_test' to test full-bleed TikTak-style thumbnails in 90s!)"
         required: true
         type: choice
-        default: "full_8min"
+        default: "random_9_26min"
         options:
-          - full_8min
+          - random_9_26min
+          - short_long_9_12min
+          - mid_long_14_18min
+          - deep_long_20_26min
+          - thumb_only_test
           - sample_60s
       upload_mode:
-        description: "YouTube upload behavior (scheduled_usa_afternoon = auto-schedule 4:00 PM US Eastern / 3-6 PM window)"
+        description: "Keep 'skip_upload' to download & review safely from Artifacts (NO YouTube spam!). Switch to 'scheduled_usa_afternoon' when ready!"
         required: true
         type: choice
-        default: "scheduled_usa_afternoon"
+        default: "skip_upload"
         options:
+          - skip_upload
           - scheduled_usa_afternoon
           - private_draft
           - unlisted
           - public_now
-          - skip_upload
       usa_afternoon_hour_et:
-        description: "USA Eastern afternoon hour to publish (15=3PM, 16=4PM, 17=5PM, 18=6PM ET)"
+        description: "USA Eastern afternoon hour when auto-uploading (15=3PM, 16=4PM, 17=5PM, 18=6PM ET)"
         required: true
         type: choice
         default: "16"
@@ -38,7 +41,7 @@ on:
           - "17"
           - "18"
       topic:
-        description: "Leave 'auto' so AI picks a fresh non-repeating viral topic, or enter your own topic"
+        description: "Leave 'auto' so AI picks a fresh non-repeating viral topic, or type your own topic"
         required: true
         default: "auto"
       language:
@@ -57,9 +60,10 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     outputs:
       chunks: ${{ steps.prep.outputs.chunks }}
+      has_chunks: ${{ steps.prep.outputs.has_chunks }}
     env:
       PYTHONUNBUFFERED: "1"
       PYTHONPATH: "."
@@ -88,14 +92,14 @@ jobs:
           cd remotion && (npm ci || npm install)
 
       - id: prep
-        name: AI Topic + 4-Chapter Storyboard + Sketches + TTS + SEO + Thumbnail Art
+        name: AI Topic + 9-26 Min Multi-Chapter Script + Full-Bleed TikTak Thumbnail Art + Parallel TTS + SEO
         env:
           RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          IN_LEN: ${{ inputs.length || 'full_8min' }}
+          IN_LEN: ${{ inputs.length || 'random_9_26min' }}
           IN_TOPIC: ${{ inputs.topic || 'auto' }}
           IN_LANG: ${{ inputs.language || 'en' }}
         run: |
@@ -104,19 +108,34 @@ jobs:
             --topic "$IN_TOPIC" \
             --length "$IN_LEN" \
             --language "$IN_LANG" \
-            --chunks 6 \
+            --chunks 12 \
             --work-dir out/ch01_work | tail -n 1 | tr -d '\r\n')
           echo "Parallel chunks: $CHUNKS"
           echo "chunks=$CHUNKS" >> "$GITHUB_OUTPUT"
+          if [ "$CHUNKS" = "[]" ]; then
+            echo "has_chunks=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_chunks=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Render 1280x720 High-CTR Thumbnail PNG
+      - name: Render 1280x720 Full-Bleed TikTak-Style Thumbnail PNG
         run: |
           mkdir -p out/ch01_work
           cd remotion
           npx tsc --noEmit
           npx remotion still src/v9_studio/index.ts V9Thumbnail ../out/ch01_work/thumb_final.png --gl=angle
 
-      - name: Upload Prepared Bundle for Parallel Chunk Renderers
+      - name: Upload Prepared Bundle (and Thumbnail Preview Artifact!)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch01-thumbnail-and-seo
+          path: |
+            out/ch01_work/thumb_final.png
+            out/ch01_work/youtube_meta.json
+          retention-days: 7
+
+      - name: Upload Full Bundle for Parallel Chunk Renderers
+        if: steps.prep.outputs.has_chunks == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ch01-prepared-bundle
@@ -129,11 +148,12 @@ jobs:
 
   render-chunks:
     needs: prepare
+    if: needs.prepare.outputs.has_chunks == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 12
       matrix:
         chunk: ${{ fromJson(needs.prepare.outputs.chunks) }}
     steps:
@@ -177,10 +197,11 @@ jobs:
           path: out/chunks/chunk_${{ matrix.chunk.idx }}.mp4
           retention-days: 1
 
-  stitch-and-publish:
+  stitch-and-package:
     needs: [prepare, render-chunks]
+    if: needs.prepare.outputs.has_chunks == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       PYTHONUNBUFFERED: "1"
       PYTHONPATH: "."
@@ -201,12 +222,12 @@ jobs:
         with:
           path: out/dl
 
-      - name: Stitch Full Video + Mux -14 LUFS Audio + Auto-Upload to YouTube (USA Afternoon 3-6 PM ET)
+      - name: Stitch Full 9-26 Min Video + Mux -14 LUFS Audio (+ Optional YouTube Upload)
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          UP_MODE: ${{ inputs.upload_mode || 'scheduled_usa_afternoon' }}
+          UP_MODE: ${{ inputs.upload_mode || 'skip_upload' }}
           USA_HOUR: ${{ inputs.usa_afternoon_hour_et || '16' }}
         run: |
           python -u engine/v9_studio/run_daily_channel.py \
@@ -220,10 +241,10 @@ jobs:
             --upload-mode "$UP_MODE" \
             --usa-hour "$USA_HOUR"
 
-      - name: Archive Final Video + Thumbnail + SEO Metadata
+      - name: Archive Full Long-Form Video + Thumbnail + SEO Kit for Safe Review & Download
         uses: actions/upload-artifact@v4
         with:
-          name: channel01-whiteboard-published-kit
+          name: channel01-longform-review-kit
           path: |
             out/channel01_whiteboard_final.mp4
             out/channel01_contact_sheet.jpg
