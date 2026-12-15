@@ -1,0 +1,99 @@
+name: test-v9.6-diverse-thumbs
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic_hint:
+        description: "Leave 'auto' for 3 brand-new topics with 3 COMPLETELY DIFFERENT whiteboard thumbnail layouts!"
+        required: true
+        default: "auto"
+
+jobs:
+  plan-3-thumbs:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: p
+        env:
+          PYTHONPATH: "."
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          MAT=$(python engine/v9_studio/run_v9_studio.py --emit-matrix "3_distinct_ai_videos" --topic "${{ inputs.topic_hint }}" | tail -n 1 | tr -d '\r\n')
+          echo "Resolved 3 diverse thumbnail styles: $MAT"
+          echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
+
+  render-thumb:
+    needs: plan-3-thumbs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        ep: ${{ fromJson(needs.plan-3-thumbs.outputs.matrix) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow
+          cd remotion && (npm ci || npm install)
+
+      - name: Design Distinct Whiteboard Layout + Hunt Vision-Verified Real Photos
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          EP_ID: ${{ matrix.ep.episode_id }}
+          EP_SLOT: ${{ matrix.ep.slot_idx }}
+          EP_TOPIC: ${{ matrix.ep.topic }}
+          EP_ANGLE: ${{ matrix.ep.angle }}
+          EP_THUMB: ${{ matrix.ep.thumb_style }}
+          EP_PALETTE: ${{ matrix.ep.palette_id }}
+        run: |
+          python -u engine/v9_studio/run_v9_studio.py \
+            --episode-id "$EP_ID" \
+            --slot-idx "$EP_SLOT" \
+            --topic "$EP_TOPIC" \
+            --angle "$EP_ANGLE" \
+            --thumb-style "$EP_THUMB" \
+            --palette-id "$EP_PALETTE" \
+            --thumb-only
+
+      - name: Render Final 1280x720 Diverse Whiteboard Thumbnail PNG
+        run: |
+          mkdir -p out
+          cd remotion
+          npx tsc --noEmit
+          npx remotion still src/v9_studio/index.ts V9Thumbnail "../out/thumb_v96_${{ matrix.ep.episode_id }}_${{ matrix.ep.thumb_style }}.png" --gl=angle
+          ls -lh "../out/thumb_v96_${{ matrix.ep.episode_id }}_${{ matrix.ep.thumb_style }}.png"
+
+      - name: Upload Diverse Whiteboard Thumbnail
+        uses: actions/upload-artifact@v4
+        with:
+          name: v96-thumb-${{ matrix.ep.episode_id }}-${{ matrix.ep.thumb_style }}
+          path: out/thumb_v96_${{ matrix.ep.episode_id }}_${{ matrix.ep.thumb_style }}.png
+          retention-days: 7

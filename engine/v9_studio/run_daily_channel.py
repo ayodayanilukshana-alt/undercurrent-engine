@@ -157,6 +157,7 @@ def stage_prepare(
         episode_id=ep["episode_id"],
         seed=seed,
         language=language,
+        preferred_style=ep["thumb_style"],
     )
     th.update(art_res)
     sb["thumbnail"] = th

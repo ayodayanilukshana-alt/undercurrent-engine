@@ -62,9 +62,12 @@ LAYOUTS = [
 ]
 
 THUMB_STYLES = [
-    "tiktak_left_bold",
-    "tiktak_top_left_drama",
-    "tiktak_top_banner_action",
+    "wb_pinned_photo_doodle",
+    "wb_photo_to_sketch_split",
+    "wb_graph_breakout",
+    "wb_myth_vs_reality",
+    "wb_cork_mindmap_board",
+    "wb_3panel_comic",
 ]
 
 FALLBACK_ICONS = [
@@ -156,7 +159,7 @@ Return STRICT JSON:
       "angle": "One-sentence counter-intuitive hook angle",
       "opening_layout": "sketch_to_color_hero",
       "ending_layout": "mural_zoom_finale",
-      "thumb_style": "tiktak_left_bold"
+      "thumb_style": "wb_pinned_photo_doodle"
     }},
     {{
       "episode_id": "v9_ep2",
@@ -164,7 +167,7 @@ Return STRICT JSON:
       "angle": "...",
       "opening_layout": "kinetic_stat_burst",
       "ending_layout": "bold_motion_statement",
-      "thumb_style": "tiktak_top_left_drama"
+      "thumb_style": "wb_graph_breakout"
     }},
     {{
       "episode_id": "v9_ep3",
@@ -172,7 +175,7 @@ Return STRICT JSON:
       "angle": "...",
       "opening_layout": "iceberg_depth_reveal",
       "ending_layout": "mural_zoom_finale",
-      "thumb_style": "tiktak_top_banner_action"
+      "thumb_style": "wb_photo_to_sketch_split"
     }}
   ]
 }}
@@ -182,7 +185,7 @@ Return STRICT JSON:
         out = []
         openers = ["sketch_to_color_hero", "kinetic_stat_burst", "iceberg_depth_reveal"]
         endings = ["mural_zoom_finale", "bold_motion_statement", "mural_zoom_finale"]
-        tstyles = ["tiktak_left_bold", "tiktak_top_left_drama", "tiktak_top_banner_action"]
+        tstyles = random.sample(THUMB_STYLES, 3)
         for i in range(3):
             ep = res["episodes"][i]
             out.append({
@@ -201,9 +204,9 @@ Return STRICT JSON:
 
 def _offline_3_episodes() -> list[dict[str, Any]]:
     return [
-        {"episode_id": "v9_ep1", "topic": "Why Waiting in the Wrong Line Isn't Bad Luck—It's Queuing Math", "angle": "How psychology & probability distort every line you ever stand in", "opening_layout": "sketch_to_color_hero", "ending_layout": "mural_zoom_finale", "thumb_style": "tiktak_left_bold", "palette_id": "classic_rsa", "voice": "Puck"},
-        {"episode_id": "v9_ep2", "topic": "Why Airplane Windows Are Round (And What Happened When They Were Square)", "angle": "Metal fatigue at 35,000 feet and the tiny radius that saved aviation", "opening_layout": "kinetic_stat_burst", "ending_layout": "bold_motion_statement", "thumb_style": "tiktak_top_left_drama", "palette_id": "warm_sketchbook", "voice": "Charon"},
-        {"episode_id": "v9_ep3", "topic": "Cobra Effect: When Paying People to Solve a Problem Makes It 10X Worse", "angle": "Perverse incentives in history and modern business", "opening_layout": "iceberg_depth_reveal", "ending_layout": "mural_zoom_finale", "thumb_style": "tiktak_top_banner_action", "palette_id": "studio_cobalt", "voice": "Fenrir"},
+        {"episode_id": "v9_ep1", "topic": "Why Waiting in the Wrong Line Isn't Bad Luck—It's Queuing Math", "angle": "How psychology & probability distort every line you ever stand in", "opening_layout": "sketch_to_color_hero", "ending_layout": "mural_zoom_finale", "thumb_style": "wb_pinned_photo_doodle", "palette_id": "classic_rsa", "voice": "Puck"},
+        {"episode_id": "v9_ep2", "topic": "Why Airplane Windows Are Round (And What Happened When They Were Square)", "angle": "Metal fatigue at 35,000 feet and the tiny radius that saved aviation", "opening_layout": "kinetic_stat_burst", "ending_layout": "bold_motion_statement", "thumb_style": "wb_graph_breakout", "palette_id": "warm_sketchbook", "voice": "Charon"},
+        {"episode_id": "v9_ep3", "topic": "Cobra Effect: When Paying People to Solve a Problem Makes It 10X Worse", "angle": "Perverse incentives in history and modern business", "opening_layout": "iceberg_depth_reveal", "ending_layout": "mural_zoom_finale", "thumb_style": "wb_photo_to_sketch_split", "palette_id": "studio_cobalt", "voice": "Fenrir"},
     ]
 
 
@@ -212,7 +215,7 @@ def generate_fast_cut_storyboard(
     angle: str = "",
     opening_layout: str = "custom_doodle_stage",
     ending_layout: str = "mural_zoom_finale",
-    thumb_style: str = "tiktak_left_bold",
+    thumb_style: str = "wb_pinned_photo_doodle",
     length_mode: str = "sample_60s",
     language: str = "en",
     offline_only: bool = False,
@@ -600,7 +603,7 @@ def compile_v9_mural(
 def generate_full_8min_storyboard(
     topic: str,
     angle: str,
-    thumb_style: str = "tiktak_left_bold",
+    thumb_style: str = "wb_pinned_photo_doodle",
     language: str = "en",
     offline_only: bool = False,
 ) -> dict[str, Any]:
@@ -672,7 +675,7 @@ def pick_fresh_daily_topic(history_path: str, niche_hint: str = "auto", offline_
             past = []
     eps = brainstorm_3_viral_episodes(seed_hint=f"{niche_hint} | DO NOT REPEAT ANY OF THESE: {past[-15:]}", offline_only=offline_only)
     chosen = random.choice(eps)
-    chosen["thumb_style"] = random.choice(["tiktak_left_bold", "tiktak_top_left_drama", "tiktak_top_banner_action", "tiktak_left_bold"])
+    chosen["thumb_style"] = random.choice(["wb_pinned_photo_doodle", "wb_graph_breakout", "wb_photo_to_sketch_split", "wb_pinned_photo_doodle"])
     chosen["palette_id"] = random.choice([p["id"] for p in PALETTES])
     chosen["voice"] = random.choice(["Puck", "Charon", "Fenrir"])
     return chosen
@@ -759,14 +762,14 @@ Return ONLY valid JSON: {{"beats": [ ... {beats_per_chapter} beat objects ... ]}
             return out
 
     # Clean fallback beats if a single chapter call fails
-    return _offline_storyboard(f"{topic} - {chapter_title}", chapter_focus, LAYOUTS[chapter_num % len(LAYOUTS)], "mural_zoom_finale" if is_last else "bold_motion_statement", "tiktak_left_bold", beats_per_chapter, language)["beats"]
+    return _offline_storyboard(f"{topic} - {chapter_title}", chapter_focus, LAYOUTS[chapter_num % len(LAYOUTS)], "mural_zoom_finale" if is_last else "bold_motion_statement", "wb_pinned_photo_doodle", beats_per_chapter, language)["beats"]
 
 
 def generate_longform_storyboard(
     topic: str,
     angle: str,
     target_minutes: int,
-    thumb_style: str = "tiktak_left_bold",
+    thumb_style: str = "wb_pinned_photo_doodle",
     language: str = "en",
     offline_only: bool = False,
 ) -> dict[str, Any]:

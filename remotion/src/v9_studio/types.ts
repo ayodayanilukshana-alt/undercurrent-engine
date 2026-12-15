@@ -13,9 +13,12 @@ export type SceneLayoutId =
   | "mural_zoom_finale";      // Classic RSA Animate pullback revealing the whole hand-drawn canvas
 
 export type ThumbStyleId =
-  | "whiteboard_3panel"
-  | "whiteboard_3panel_bold"
-  | "whiteboard_3panel_red";
+  | "wb_pinned_photo_doodle"    // Real taped photo on whiteboard + red Sharpie circles/arrows + sticky note + bold marker title
+  | "wb_photo_to_sketch_split"  // Dramatic diagonal split: vivid real photo <-> hand-drawn ink sketch + bold circled stat
+  | "wb_graph_breakout"         // Giant hand-drawn curve/bar graph on whiteboard + pinned photo + red circle on turning point
+  | "wb_myth_vs_reality"        // Jagged hand-drawn divider: dark/muted Illusion vs bright yellow-highlighted Reality + photo/prop
+  | "wb_cork_mindmap_board"     // Central circled photo/stat exploding with curved arrows to 3 sticky notes & doodles
+  | "wb_3panel_comic";          // 3-panel comic strip (mixes real photo + crisp doodle + character — NEVER cloned twice!)
 
 export type CharacterPoseId =
   | "idea"
@@ -121,6 +124,11 @@ export interface V9ThumbnailSpec {
   word_black?: string;
   word_red?: string;
   panels?: ThumbPanelSpec[];
+  sticky_notes?: string[];
+  curve_shape?: "peak_drop" | "hockey_stick" | "crash" | "wave";
+  character_pose?: CharacterPoseId;
+  prop_primary?: WhiteboardPropId;
+  prop_secondary?: WhiteboardPropId;
   badge: string;
   line1: string;
   line2: string;
@@ -132,6 +140,7 @@ export interface V9ThumbnailSpec {
   hero_svg_elements?: string;
   hero_art_src?: string;
   hero_asset?: BeatPhotoAsset;
+  hero_asset2?: BeatPhotoAsset;
 }
 
 export interface V9Plan {
