@@ -151,12 +151,13 @@ def build_v9_episode(
     angle: str = "",
     opening_layout: str = "custom_doodle_stage",
     ending_layout: str = "mural_zoom_finale",
-    thumb_style: str = "cinematic_photo_sketch_split",
+    thumb_style: str = "after_skool_hero",
     palette_id: str = "classic_rsa",
     voice_name: str = "Puck",
     slot_idx: int = 0,
     length_mode: str = "sample_60s",
     language: str = "en",
+    thumb_only: bool = False,
 ) -> dict:
     from engine.v9_studio.sketch_media import (
         ensure_fonts, generate_whiteboard_sfx, generate_whiteboard_texture,
@@ -198,17 +199,36 @@ def build_v9_episode(
             b["_asset_slot"] = slot
             queries.append({"slot": slot, "query": b["photo_query"]["query"], "caption": b["photo_query"].get("caption", "")})
             q_idx += 1
+    # Generate 100% ON-TOPIC High-CTR Thumbnail Artwork (AI Whiteboard Art -> Rich AI SVG, ZERO random stock photos!)
+    from engine.v9_studio.thumb_studio import generate_on_topic_thumbnail_art
     th = sb.get("thumbnail") or {}
-    if isinstance(th.get("photo_query"), dict) and th["photo_query"].get("query"):
-        tslot = f"sk{q_idx}"
-        th["_thumb_slot"] = tslot
-        queries.append({"slot": tslot, "query": th["photo_query"]["query"], "caption": th["photo_query"].get("caption", "")})
+    art_res = generate_on_topic_thumbnail_art(
+        topic=sb.get("topic", topic),
+        angle=sb.get("angle", angle),
+        visual_brief=str(th.get("visual_brief") or ""),
+        accent=pal["accent"],
+        accent2=pal["accent2"],
+        pub_v9_dir=pub_v9,
+        episode_id=episode_id,
+        seed=seed,
+    )
+    if art_res.get("hero_art_src"):
+        th["hero_art_src"] = art_res["hero_art_src"]
+    if art_res.get("hero_svg_elements"):
+        th["hero_svg_elements"] = art_res["hero_svg_elements"]
+    sb["thumbnail"] = th
+
+    plan_path = os.path.join(src_v9, "v9_plan.json")
+    if thumb_only:
+        dummy_timings = [{"start": round(i * 3.0 + 0.18, 3), "end": round((i + 1) * 3.0, 3), "duration": 2.82} for i in range(len(sb["beats"]))]
+        plan, _ = compile_v9_mural(sb, dummy_timings, {}, episode_id, pal["id"], language, 10.0, plan_path)
+        print(f"[v9.1/thumb_only] READY: {episode_id} style={plan['thumbnail'].get('style')} art={bool(art_res.get('hero_art_src'))} svg={bool(art_res.get('hero_svg_elements'))}", flush=True)
+        return plan
 
     assets_map = hunt_sketch_assets(queries, pub_v9) if queries else {}
     full_voice, timings = _synth_fast_beats(sb["beats"], os.path.join(work_dir, "voice"), language, slot_idx, voice_name)
     total_dur = round(probe_duration(full_voice) + 1.2, 3)
 
-    plan_path = os.path.join(src_v9, "v9_plan.json")
     plan, sfx_cues = compile_v9_mural(
         storyboard=sb,
         timings=timings,
@@ -256,7 +276,7 @@ def emit_ai_batch_matrix(batch_mode: str, custom_topic: str = "") -> None:
                 "angle": "Deep counter-intuitive analysis",
                 "opening_layout": "sketch_to_color_hero",
                 "ending_layout": "mural_zoom_finale",
-                "thumb_style": "cinematic_photo_sketch_split",
+                "thumb_style": "after_skool_hero",
                 "palette_id": "classic_rsa",
                 "voice": "Puck",
             }
@@ -273,11 +293,12 @@ if __name__ == "__main__":
     ap.add_argument("--angle", default="")
     ap.add_argument("--opening-layout", default="sketch_to_color_hero")
     ap.add_argument("--ending-layout", default="mural_zoom_finale")
-    ap.add_argument("--thumb-style", default="cinematic_photo_sketch_split")
+    ap.add_argument("--thumb-style", default="after_skool_hero")
     ap.add_argument("--palette-id", default="classic_rsa")
     ap.add_argument("--voice", default="Puck")
     ap.add_argument("--length", default="sample_60s", choices=["sample_60s", "full_8min"])
     ap.add_argument("--language", default="en", choices=["en", "si"])
+    ap.add_argument("--thumb-only", action="store_true")
     ap.add_argument("--verify-sheet", nargs=2, metavar=("MP4", "JPG"))
     a = ap.parse_args()
     if a.emit_matrix:
@@ -298,4 +319,5 @@ if __name__ == "__main__":
             slot_idx=a.slot_idx,
             length_mode=a.length,
             language=a.language,
+            thumb_only=a.thumb_only,
         )

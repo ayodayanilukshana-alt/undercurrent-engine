@@ -13,11 +13,11 @@ export type SceneLayoutId =
   | "mural_zoom_finale";      // Classic RSA Animate pullback revealing the whole hand-drawn canvas
 
 export type ThumbStyleId =
-  | "cinematic_photo_sketch_split"
-  | "dark_spotlight_mystery"
-  | "giant_stat_paradox"
-  | "iceberg_layer_reveal"
-  | "before_after_contrast";
+  | "after_skool_hero"
+  | "dark_spotlight_reveal"
+  | "split_paradox_clash"
+  | "veritasium_diagram_pop"
+  | "cutout_board_drama";
 
 export interface AIDrawPath {
   d: string;                  // Valid SVG path string inside 0..400 x 0..400 local coordinate space!
@@ -93,6 +93,8 @@ export interface V9ThumbnailSpec {
   right_tag: string;
   hero_icon: string;
   custom_paths?: AIDrawPath[];
+  hero_svg_elements?: string; // Sanitized rich multi-color SVG inner markup (0..640 x 0..640)
+  hero_art_src?: string;      // AI-generated or Vision-verified on-topic illustration/photo PNG/JPG
   hero_asset?: BeatPhotoAsset;
 }
 

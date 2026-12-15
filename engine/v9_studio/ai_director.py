@@ -62,10 +62,11 @@ LAYOUTS = [
 ]
 
 THUMB_STYLES = [
-    "cinematic_photo_sketch_split",
-    "dark_spotlight_mystery",
-    "giant_stat_paradox",
-    "before_after_contrast",
+    "after_skool_hero",
+    "dark_spotlight_reveal",
+    "veritasium_diagram_pop",
+    "split_paradox_clash",
+    "cutout_board_drama",
 ]
 
 FALLBACK_ICONS = [
@@ -157,7 +158,7 @@ Return STRICT JSON:
       "angle": "One-sentence counter-intuitive hook angle",
       "opening_layout": "sketch_to_color_hero",
       "ending_layout": "mural_zoom_finale",
-      "thumb_style": "cinematic_photo_sketch_split"
+      "thumb_style": "after_skool_hero"
     }},
     {{
       "episode_id": "v9_ep2",
@@ -165,7 +166,7 @@ Return STRICT JSON:
       "angle": "...",
       "opening_layout": "kinetic_stat_burst",
       "ending_layout": "bold_motion_statement",
-      "thumb_style": "giant_stat_paradox"
+      "thumb_style": "veritasium_diagram_pop"
     }},
     {{
       "episode_id": "v9_ep3",
@@ -173,7 +174,7 @@ Return STRICT JSON:
       "angle": "...",
       "opening_layout": "iceberg_depth_reveal",
       "ending_layout": "mural_zoom_finale",
-      "thumb_style": "dark_spotlight_mystery"
+      "thumb_style": "dark_spotlight_reveal"
     }}
   ]
 }}
@@ -183,7 +184,7 @@ Return STRICT JSON:
         out = []
         openers = ["sketch_to_color_hero", "kinetic_stat_burst", "iceberg_depth_reveal"]
         endings = ["mural_zoom_finale", "bold_motion_statement", "mural_zoom_finale"]
-        tstyles = ["cinematic_photo_sketch_split", "giant_stat_paradox", "dark_spotlight_mystery"]
+        tstyles = ["after_skool_hero", "veritasium_diagram_pop", "dark_spotlight_reveal"]
         for i in range(3):
             ep = res["episodes"][i]
             out.append({
@@ -202,9 +203,9 @@ Return STRICT JSON:
 
 def _offline_3_episodes() -> list[dict[str, Any]]:
     return [
-        {"episode_id": "v9_ep1", "topic": "Why Waiting in the Wrong Line Isn't Bad Luck—It's Queuing Math", "angle": "How psychology & probability distort every line you ever stand in", "opening_layout": "sketch_to_color_hero", "ending_layout": "mural_zoom_finale", "thumb_style": "cinematic_photo_sketch_split", "palette_id": "classic_rsa", "voice": "Puck"},
-        {"episode_id": "v9_ep2", "topic": "Why Airplane Windows Are Round (And What Happened When They Were Square)", "angle": "Metal fatigue at 35,000 feet and the tiny radius that saved aviation", "opening_layout": "kinetic_stat_burst", "ending_layout": "bold_motion_statement", "thumb_style": "giant_stat_paradox", "palette_id": "warm_sketchbook", "voice": "Charon"},
-        {"episode_id": "v9_ep3", "topic": "Cobra Effect: When Paying People to Solve a Problem Makes It 10X Worse", "angle": "Perverse incentives in history and modern business", "opening_layout": "iceberg_depth_reveal", "ending_layout": "mural_zoom_finale", "thumb_style": "dark_spotlight_mystery", "palette_id": "studio_cobalt", "voice": "Fenrir"},
+        {"episode_id": "v9_ep1", "topic": "Why Waiting in the Wrong Line Isn't Bad Luck—It's Queuing Math", "angle": "How psychology & probability distort every line you ever stand in", "opening_layout": "sketch_to_color_hero", "ending_layout": "mural_zoom_finale", "thumb_style": "after_skool_hero", "palette_id": "classic_rsa", "voice": "Puck"},
+        {"episode_id": "v9_ep2", "topic": "Why Airplane Windows Are Round (And What Happened When They Were Square)", "angle": "Metal fatigue at 35,000 feet and the tiny radius that saved aviation", "opening_layout": "kinetic_stat_burst", "ending_layout": "bold_motion_statement", "thumb_style": "veritasium_diagram_pop", "palette_id": "warm_sketchbook", "voice": "Charon"},
+        {"episode_id": "v9_ep3", "topic": "Cobra Effect: When Paying People to Solve a Problem Makes It 10X Worse", "angle": "Perverse incentives in history and modern business", "opening_layout": "iceberg_depth_reveal", "ending_layout": "mural_zoom_finale", "thumb_style": "dark_spotlight_reveal", "palette_id": "studio_cobalt", "voice": "Fenrir"},
     ]
 
 
@@ -213,7 +214,7 @@ def generate_fast_cut_storyboard(
     angle: str = "",
     opening_layout: str = "custom_doodle_stage",
     ending_layout: str = "mural_zoom_finale",
-    thumb_style: str = "cinematic_photo_sketch_split",
+    thumb_style: str = "after_skool_hero",
     length_mode: str = "sample_60s",
     language: str = "en",
     offline_only: bool = False,
@@ -250,7 +251,7 @@ MANDATORY CREATIVE & ANTI-REPETITION RULES:
    - `left_tag`: 1–2 words (<= 12 chars)
    - `right_tag`: 1–2 words (<= 12 chars)
    - `hero_icon`: from {FALLBACK_ICONS}
-   - `photo_query`: 2–4 word real photo query for the thumbnail hero visual!
+   - `visual_brief`: 1 concrete visual sentence describing the exact cartoon/diagram scene to illustrate on the thumbnail (e.g., "a steep mountain peak graph with a tiny smug stick-figure standing on top while a huge hidden valley stretches below", OR "a cutaway microwave mesh window bouncing giant red waves while tiny blue light rays slip through") — NEVER abstract words!
 
 EXACT JSON SCHEMA PER BEAT:
 - `layout`: one of {LAYOUTS + ["mural_zoom_finale"]}
@@ -309,7 +310,7 @@ Return ONLY valid JSON:
                 "right_tag": str(th.get("right_tag") or "REALITY")[:14].upper(),
                 "hero_icon": str(th.get("hero_icon") or "brain"),
                 "custom_paths": th.get("custom_paths") if isinstance(th.get("custom_paths"), list) else [],
-                "photo_query": th.get("photo_query") if isinstance(th.get("photo_query"), dict) else {"query": " ".join(topic.split()[:3]), "caption": "HERO"},
+                "visual_brief": str(th.get("visual_brief") or f"editorial whiteboard metaphor illustrating {topic}: {angle}"),
             }
             print(f"[v9/ai] storyboard ready: {len(clean)} beats -> {[x['layout'] for x in clean]}", file=sys.stderr, flush=True)
             return planned
@@ -452,12 +453,9 @@ def compile_v9_mural(
                 sfx_cues.append({"t": round(t0 + dur * 0.40, 3), "name": "highlight", "gain": -19.0})
 
     thumb = json.loads(json.dumps(storyboard.get("thumbnail") or {}))
-    tslot = thumb.pop("_thumb_slot", None)
+    thumb.pop("_thumb_slot", None)
     thumb.pop("photo_query", None)
-    if tslot and tslot in assets_map:
-        thumb["hero_asset"] = assets_map[tslot]
-    elif assets_map:
-        thumb["hero_asset"] = assets_map[sorted(assets_map.keys())[0]]
+    thumb.pop("visual_brief", None)
 
     fps = 24
     plan = {

@@ -4,13 +4,21 @@ on:
   workflow_dispatch:
     inputs:
       batch_mode:
-        description: "AI invents 3 totally different viral episodes + 3 unique High-CTR thumbnails in parallel, OR 1 single video"
+        description: "AI invents 3 totally different viral episodes + 3 unique High-CTR thumbnails, OR 1 single video"
         required: true
         type: choice
         default: "3_distinct_ai_videos"
         options:
           - 3_distinct_ai_videos
           - single_video
+      render_mode:
+        description: "'thumbnails_only' (~90s ultra-fast thumbnail test!) OR 'videos_and_thumbnails' (full render)"
+        required: true
+        type: choice
+        default: "thumbnails_only"
+        options:
+          - thumbnails_only
+          - videos_and_thumbnails
       topic_or_hint:
         description: "Leave 'auto' so AI invents 3 brand-new viral topics, or type a niche hint / single topic"
         required: true
@@ -96,7 +104,7 @@ jobs:
           cd remotion
           npm ci || npm install
 
-      - name: Build Dynamic AI Whiteboard Episode + Custom SVG Drawings + High-CTR Thumbnail
+      - name: Build Dynamic AI Episode + On-Topic High-CTR Thumbnail Artwork
         env:
           RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -115,6 +123,10 @@ jobs:
           EP_LEN: ${{ inputs.length }}
           EP_LANG: ${{ inputs.language }}
         run: |
+          EXTRA=""
+          if [ "${{ inputs.render_mode }}" = "thumbnails_only" ]; then
+            EXTRA="--thumb-only"
+          fi
           python -u engine/v9_studio/run_v9_studio.py \
             --episode-id "$EP_ID" \
             --slot-idx "$EP_SLOT" \
@@ -126,45 +138,47 @@ jobs:
             --palette-id "$EP_PALETTE" \
             --voice "$EP_VOICE" \
             --length "$EP_LEN" \
-            --language "$EP_LANG"
+            --language "$EP_LANG" \
+            $EXTRA
 
-      - name: Typecheck Remotion V9 Studio
+      - name: Typecheck Remotion V9.1 Studio
         run: |
           cd remotion
           npx tsc --noEmit
 
-      - name: Render 1280x720 High-CTR Thumbnail + 1080p 24fps Fast-Cut Whiteboard Video
+      - name: Render 1280x720 High-CTR Thumbnail (and Video if videos_and_thumbnails)
         run: |
           mkdir -p out
           cd remotion
           npx remotion still src/v9_studio/index.ts V9Thumbnail "../out/thumb_${{ matrix.ep.episode_id }}.png" \
             --gl=angle
 
-          npx remotion render src/v9_studio/index.ts V9Whiteboard "../out/v9_${{ matrix.ep.episode_id }}_raw.mp4" \
-            --codec=h264 \
-            --crf=18 \
-            --pixel-format=yuv420p \
-            --concurrency=4 \
-            --gl=angle
+          if [ "${{ inputs.render_mode }}" = "videos_and_thumbnails" ]; then
+            npx remotion render src/v9_studio/index.ts V9Whiteboard "../out/v9_${{ matrix.ep.episode_id }}_raw.mp4" \
+              --codec=h264 \
+              --crf=18 \
+              --pixel-format=yuv420p \
+              --concurrency=4 \
+              --gl=angle
+          fi
           cd ..
 
-          ffmpeg -nostdin -y -v error -i "out/v9_${{ matrix.ep.episode_id }}_raw.mp4" \
-            -c:v libx264 -crf 23 -maxrate 4000k -bufsize 8000k -preset medium -pix_fmt yuv420p \
-            -c:a aac -b:a 192k -movflags +faststart \
-            "out/v9_${{ matrix.ep.episode_id }}.mp4"
+          if [ "${{ inputs.render_mode }}" = "videos_and_thumbnails" ]; then
+            ffmpeg -nostdin -y -v error -i "out/v9_${{ matrix.ep.episode_id }}_raw.mp4" \
+              -c:v libx264 -crf 23 -maxrate 4000k -bufsize 8000k -preset medium -pix_fmt yuv420p \
+              -c:a aac -b:a 192k -movflags +faststart \
+              "out/v9_${{ matrix.ep.episode_id }}.mp4"
+            python -u engine/v9_studio/run_v9_studio.py --verify-sheet "out/v9_${{ matrix.ep.episode_id }}.mp4" "out/sheet_${{ matrix.ep.episode_id }}.jpg"
+          fi
+          ls -lh out/
 
-          ls -lh "out/thumb_${{ matrix.ep.episode_id }}.png" "out/v9_${{ matrix.ep.episode_id }}.mp4"
-
-      - name: Generate 4x3 Contact Sheet
-        run: |
-          python -u engine/v9_studio/run_v9_studio.py --verify-sheet "out/v9_${{ matrix.ep.episode_id }}.mp4" "out/sheet_${{ matrix.ep.episode_id }}.jpg"
-
-      - name: Upload Episode Video + High-CTR Thumbnail + Contact Sheet
+      - name: Upload High-CTR Thumbnail (and Video/Sheet if rendered)
         uses: actions/upload-artifact@v4
         with:
-          name: v9-episode-${{ matrix.ep.episode_id }}
+          name: v9-1-episode-${{ matrix.ep.episode_id }}
           path: |
-            out/v9_${{ matrix.ep.episode_id }}.mp4
             out/thumb_${{ matrix.ep.episode_id }}.png
+            out/v9_${{ matrix.ep.episode_id }}.mp4
             out/sheet_${{ matrix.ep.episode_id }}.jpg
+          if-no-files-found: ignore
           retention-days: 7

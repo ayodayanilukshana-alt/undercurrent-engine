@@ -9,29 +9,63 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 SR = 48000
 UA = "UndercurrentStudio/9.0 (https://github.com/ayodayanilukshana-alt/undercurrent-engine; documentary-automation)"
 
-FONT_URLS = {
-    "Oswald-Bold.ttf": "https://github.com/google/fonts/raw/main/ofl/oswald/static/Oswald-Bold.ttf",
-    "PatrickHand-Regular.ttf": "https://github.com/google/fonts/raw/main/ofl/patrickhand/PatrickHand-Regular.ttf",
-    "Caveat-Bold.ttf": "https://github.com/google/fonts/raw/main/ofl/caveat/static/Caveat-Bold.ttf",
-    "NotoSansSinhala-Bold.ttf": "https://github.com/google/fonts/raw/main/ofl/notosanssinhala/NotoSansSinhala%5Bwdth%2Cwght%5D.ttf",
+FONT_MIRRORS: dict[str, list[str]] = {
+    "Anton-Regular.woff2": [
+        "https://cdn.jsdelivr.net/npm/@fontsource/anton/files/anton-latin-400-normal.woff2",
+    ],
+    "Anton-Regular.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf",
+    ],
+    "BebasNeue-Regular.woff2": [
+        "https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2",
+    ],
+    "BebasNeue-Regular.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf",
+    ],
+    "Oswald-Bold.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/oswald/Oswald%5Bwght%5D.ttf",
+        "https://cdn.jsdelivr.net/npm/@fontsource/oswald/files/oswald-latin-700-normal.woff2",
+    ],
+    "PatrickHand-Regular.woff2": [
+        "https://cdn.jsdelivr.net/npm/@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2",
+    ],
+    "PatrickHand-Regular.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/patrickhand/PatrickHand-Regular.ttf",
+    ],
+    "Caveat-Bold.woff2": [
+        "https://cdn.jsdelivr.net/npm/@fontsource/caveat/files/caveat-latin-700-normal.woff2",
+    ],
+    "Caveat-Bold.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/caveat/static/Caveat-Bold.ttf",
+        "https://github.com/google/fonts/raw/main/ofl/caveat/Caveat%5Bwght%5D.ttf",
+    ],
+    "NotoSansSinhala-Bold.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/notosanssinhala/NotoSansSinhala%5Bwdth%2Cwght%5D.ttf",
+    ],
 }
 
 
 def ensure_fonts(pub_dir: str) -> None:
     fdir = os.path.join(pub_dir, "fonts")
     os.makedirs(fdir, exist_ok=True)
-    for fname, url in FONT_URLS.items():
+    ok_count = 0
+    for fname, urls in FONT_MIRRORS.items():
         dest = os.path.join(fdir, fname)
-        if os.path.exists(dest) and os.path.getsize(dest) > 5000:
+        if os.path.exists(dest) and os.path.getsize(dest) > 6000:
+            ok_count += 1
             continue
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=25) as r:
-                data = r.read()
-            if len(data) > 5000:
-                open(dest, "wb").write(data)
-        except Exception as exc:
-            print(f"[v9/fonts] WARN {fname}: {str(exc)[:80]}", flush=True)
+        for url in urls:
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": UA})
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    data = r.read()
+                if len(data) > 6000:
+                    open(dest, "wb").write(data)
+                    ok_count += 1
+                    break
+            except Exception as exc:
+                print(f"[v9/fonts] mirror skip {fname}: {str(exc)[:75]}", flush=True)
+    print(f"[v9/fonts] ready: {ok_count}/{len(FONT_MIRRORS)} font files in {fdir}", flush=True)
 
 
 def generate_whiteboard_texture(pub_dir: str, bg_hex: str = "#faf9f5", seed: int = 11) -> str:
