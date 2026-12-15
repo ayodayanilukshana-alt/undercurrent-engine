@@ -1,0 +1,57 @@
+{
+  "fps": 24,
+  "durationInFrames": 120,
+  "durationSeconds": 5.0,
+  "episode_id": "v10_demo",
+  "topic": "Sample Topic",
+  "angle": "Sample Angle",
+  "visual_world": "Warm Editorial Sketchbook",
+  "language": "en",
+  "palette": {
+    "id": "classic_rsa",
+    "name": "Classic RSA",
+    "boardBg": "#faf9f5",
+    "ink": "#1a1f28",
+    "inkSoft": "#475569",
+    "accent": "#d62828",
+    "accent2": "#1d4ed8",
+    "gold": "#d97706",
+    "highlighter": "rgba(253, 224, 71, 0.58)",
+    "darkBg": "#0f172a"
+  },
+  "audioFile": "v10/mix.wav",
+  "scenes": [
+    {
+      "id": "Scene_00",
+      "chapter_title": "Opening",
+      "headline": "WHY IDEAS STICK",
+      "visual_concept": "Sample hand-drawn opening",
+      "surface": "warm_paper",
+      "start_s": 0,
+      "end_s": 5,
+      "duration_s": 5,
+      "startFrame": 0,
+      "durationInFrames": 120,
+      "transition": "crossfade",
+      "sentences": [
+        {
+          "text": "Sample narration.",
+          "start_s": 0,
+          "end_s": 5
+        }
+      ],
+      "assets": []
+    }
+  ],
+  "thumbnail": {
+    "style": "wb_pinned_photo_doodle",
+    "badge": "DEEP DIVE",
+    "line1": "WHY IDEAS",
+    "line2": "REALLY STICK",
+    "shock_number": "10X SHIFT",
+    "left_tag": "MYTH",
+    "right_tag": "REALITY",
+    "prop_primary": "lightbulb",
+    "prop_secondary": "gears"
+  }
+}

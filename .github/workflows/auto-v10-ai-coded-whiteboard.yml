@@ -1,0 +1,234 @@
+name: auto-v10-ai-coded-whiteboard
+
+on:
+  # Uncomment the next 2 lines ONLY after you review & approve your first V10 download!
+  # schedule:
+  #   - cron: '17 15 * * 1,3,5'
+  workflow_dispatch:
+    inputs:
+      length:
+        description: "Start with 'sample_90s' (5 bespoke DeepSeek-coded scenes in ~4 min!) then switch to 'random_9_26min'!"
+        required: true
+        type: choice
+        default: "sample_90s"
+        options:
+          - sample_90s
+          - short_long_9_12min
+          - random_9_26min
+          - mid_long_14_18min
+          - deep_long_20_26min
+      upload_mode:
+        description: "Keep 'skip_upload' while reviewing downloads (ZERO YouTube spam!). Use 'scheduled_usa_afternoon' when ready!"
+        required: true
+        type: choice
+        default: "skip_upload"
+        options:
+          - skip_upload
+          - scheduled_usa_afternoon
+          - private_draft
+          - unlisted
+          - public_now
+      usa_afternoon_hour_et:
+        description: "USA Eastern afternoon hour for scheduled publish (15=3PM, 16=4PM, 17=5PM, 18=6PM ET)"
+        required: true
+        type: choice
+        default: "16"
+        options:
+          - "15"
+          - "16"
+          - "17"
+          - "18"
+      topic:
+        description: "Leave 'auto' so DeepSeek picks a brand-new viral topic, or enter any topic"
+        required: true
+        default: "auto"
+      language:
+        description: "Channel language"
+        required: true
+        type: choice
+        default: "en"
+        options:
+          - en
+          - si
+
+concurrency:
+  group: auto-v10-coded-ch01
+  cancel-in-progress: false
+
+jobs:
+  prepare-and-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      chunks: ${{ steps.prep.outputs.chunks }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: .cache/piper
+          key: v10-piper-ryan-high-v1
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow edge-tts piper-tts
+          cd remotion && (npm ci || npm install)
+
+      - id: prep
+        name: DeepSeek Story + Vision-Verified Photos + Parallel TTS + Custom TSX Coding + tsc Auto-Heal
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          IN_LEN: ${{ inputs.length || 'random_9_26min' }}
+          IN_TOPIC: ${{ inputs.topic || 'auto' }}
+          IN_LANG: ${{ inputs.language || 'en' }}
+        run: |
+          CHUNKS=$(python engine/v10_coded/run_v10_studio.py \
+            --stage prepare \
+            --topic "$IN_TOPIC" \
+            --length "$IN_LEN" \
+            --language "$IN_LANG" \
+            --chunks 12 \
+            --work-dir out/v10_work | tail -n 1 | tr -d '\r\n')
+          echo "Resolved V10 chunks: $CHUNKS"
+          echo "chunks=$CHUNKS" >> "$GITHUB_OUTPUT"
+
+      - name: Render 1280x720 Diverse Whiteboard Thumbnail PNG
+        run: |
+          mkdir -p out/v10_work
+          cd remotion
+          npx remotion still src/v10_coded/index.ts V10Thumbnail ../out/v10_work/thumb_final.png --gl=angle
+
+      - name: Upload DeepSeek-Coded TSX Scenes + Assets Bundle for Parallel Chunk Renderers
+        uses: actions/upload-artifact@v4
+        with:
+          name: v10-coded-bundle
+          path: |
+            remotion/src/v10_coded/scenes/
+            remotion/src/v10_coded/SceneRegistry.ts
+            remotion/src/v10_coded/v10_manifest.json
+            remotion/public/v10/
+            out/v10_work/youtube_meta.json
+            out/v10_work/thumb_final.png
+          retention-days: 1
+
+  render-chunks:
+    needs: prepare-and-code
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        chunk: ${{ fromJson(needs.prepare-and-code.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Install Chromium & Remotion deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          cd remotion && (npm ci || npm install)
+
+      - name: Download DeepSeek-Coded Scenes & Assets Bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: v10-coded-bundle
+          path: .
+
+      - name: Render Chunk ${{ matrix.chunk.idx }} (frames ${{ matrix.chunk.frame_start }}-${{ matrix.chunk.frame_end }})
+        run: |
+          mkdir -p out/chunks
+          cd remotion
+          npx remotion render src/v10_coded/index.ts V10Whiteboard "../out/chunks/chunk_${{ matrix.chunk.idx }}.mp4" \
+            --frames=${{ matrix.chunk.frame_start }}-${{ matrix.chunk.frame_end }} \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p \
+            --concurrency=4 \
+            --muted \
+            --gl=angle
+
+      - name: Upload Chunk ${{ matrix.chunk.idx }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v10-chunk-${{ matrix.chunk.idx }}
+          path: out/chunks/chunk_${{ matrix.chunk.idx }}.mp4
+          retention-days: 1
+
+  stitch-and-package:
+    needs: [prepare-and-code, render-chunks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python & FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy pillow
+
+      - name: Download Bundle & All Chunks
+        uses: actions/download-artifact@v4
+        with:
+          path: out/dl
+
+      - name: Stitch Full Video + Mux -14 LUFS Audio (+ Optional YouTube Upload)
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          UP_MODE: ${{ inputs.upload_mode || 'skip_upload' }}
+          USA_HOUR: ${{ inputs.usa_afternoon_hour_et || '16' }}
+        run: |
+          python -u engine/v10_coded/run_v10_studio.py \
+            --stage stitch \
+            --chunks-dir out/dl \
+            --mix-wav out/dl/v10-coded-bundle/remotion/public/v10/mix.wav \
+            --thumb out/dl/v10-coded-bundle/out/v10_work/thumb_final.png \
+            --meta out/dl/v10-coded-bundle/out/v10_work/youtube_meta.json \
+            --out-mp4 out/v10_ai_coded_final.mp4 \
+            --out-sheet out/v10_contact_sheet.jpg \
+            --upload-mode "$UP_MODE" \
+            --usa-hour "$USA_HOUR"
+
+      - name: Upload V10 AI-Coded Video + Contact Sheet + Thumbnail + SEO Kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: v10-ai-coded-review-kit
+          path: |
+            out/v10_ai_coded_final.mp4
+            out/v10_contact_sheet.jpg
+            out/dl/v10-coded-bundle/out/v10_work/thumb_final.png
+            out/dl/v10-coded-bundle/out/v10_work/youtube_meta.json
+          retention-days: 7
