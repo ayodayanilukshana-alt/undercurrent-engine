@@ -10,6 +10,18 @@ SR = 48000
 UA = "UndercurrentStudio/9.0 (https://github.com/ayodayanilukshana-alt/undercurrent-engine; documentary-automation)"
 
 FONT_MIRRORS: dict[str, list[str]] = {
+    "Bangers-Regular.woff2": [
+        "https://cdn.jsdelivr.net/npm/@fontsource/bangers/files/bangers-latin-400-normal.woff2",
+    ],
+    "Bangers-Regular.ttf": [
+        "https://github.com/google/fonts/raw/main/ofl/bangers/Bangers-Regular.ttf",
+    ],
+    "PermanentMarker-Regular.woff2": [
+        "https://cdn.jsdelivr.net/npm/@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff2",
+    ],
+    "PermanentMarker-Regular.ttf": [
+        "https://github.com/google/fonts/raw/main/apache/permanentmarker/PermanentMarker-Regular.ttf",
+    ],
     "Anton-Regular.woff2": [
         "https://cdn.jsdelivr.net/npm/@fontsource/anton/files/anton-latin-400-normal.woff2",
     ],

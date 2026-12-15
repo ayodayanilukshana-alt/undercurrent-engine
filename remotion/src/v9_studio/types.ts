@@ -13,11 +13,43 @@ export type SceneLayoutId =
   | "mural_zoom_finale";      // Classic RSA Animate pullback revealing the whole hand-drawn canvas
 
 export type ThumbStyleId =
-  | "tiktak_left_bold"
-  | "tiktak_top_left_drama"
-  | "tiktak_top_banner_action"
-  | "after_skool_hero"
-  | "dark_spotlight_reveal";
+  | "whiteboard_3panel"
+  | "whiteboard_3panel_bold"
+  | "whiteboard_3panel_red";
+
+export type CharacterPoseId =
+  | "idea"
+  | "shocked"
+  | "confused"
+  | "smug"
+  | "celebrate"
+  | "stressed"
+  | "none";
+
+export type WhiteboardPropId =
+  | "lightbulb"
+  | "gears"
+  | "chart_up_laptop"
+  | "chart_crash"
+  | "cobra_coins"
+  | "keyboard_jam"
+  | "mountain_peak"
+  | "brain_sparks"
+  | "iceberg"
+  | "scales"
+  | "magnifying_eye"
+  | "clock_trap"
+  | "rocket"
+  | "dominoes"
+  | "lock_chain"
+  | "crowd_spotlight";
+
+export interface ThumbPanelSpec {
+  mode: "character_prop" | "diagram_center";
+  character: CharacterPoseId;
+  prop: WhiteboardPropId;
+  svg_elements?: string;
+}
 
 export interface AIDrawPath {
   d: string;                  // Valid SVG path string inside 0..400 x 0..400 local coordinate space!
@@ -85,6 +117,10 @@ export interface V9Palette {
 
 export interface V9ThumbnailSpec {
   style: ThumbStyleId;
+  word_yellow?: string;
+  word_black?: string;
+  word_red?: string;
+  panels?: ThumbPanelSpec[];
   badge: string;
   line1: string;
   line2: string;
@@ -93,8 +129,8 @@ export interface V9ThumbnailSpec {
   right_tag: string;
   hero_icon: string;
   custom_paths?: AIDrawPath[];
-  hero_svg_elements?: string; // Sanitized rich multi-color SVG inner markup (0..640 x 0..640)
-  hero_art_src?: string;      // AI-generated or Vision-verified on-topic illustration/photo PNG/JPG
+  hero_svg_elements?: string;
+  hero_art_src?: string;
   hero_asset?: BeatPhotoAsset;
 }
 

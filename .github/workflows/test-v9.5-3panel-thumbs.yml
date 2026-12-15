@@ -1,0 +1,95 @@
+name: test-v9.5-3panel-thumbs
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic_hint:
+        description: "Leave 'auto' for 3 fresh viral topics, or enter a niche hint"
+        required: true
+        default: "auto"
+
+jobs:
+  plan-3-thumbs:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: p
+        env:
+          PYTHONPATH: "."
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          MAT=$(python engine/v9_studio/run_v9_studio.py --emit-matrix "3_distinct_ai_videos" --topic "${{ inputs.topic_hint }}" | tail -n 1 | tr -d '\r\n')
+          echo "matrix=$MAT" >> "$GITHUB_OUTPUT"
+
+  render-thumb:
+    needs: plan-3-thumbs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        ep: ${{ fromJson(needs.plan-3-thumbs.outputs.matrix) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || \
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install -q --upgrade pip
+          pip install -q -r requirements.txt numpy pillow
+          cd remotion && (npm ci || npm install)
+
+      - name: Generate Crisp 2D Comic Thumbnail Art (Imagen 4/3 -> Gemini -> Sharpness+Vision QC!)
+        env:
+          RELAY_API_KEY: ${{ secrets.RELAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          EP_ID: ${{ matrix.ep.episode_id }}
+          EP_SLOT: ${{ matrix.ep.slot_idx }}
+          EP_TOPIC: ${{ matrix.ep.topic }}
+          EP_ANGLE: ${{ matrix.ep.angle }}
+          EP_THUMB: ${{ matrix.ep.thumb_style }}
+          EP_PALETTE: ${{ matrix.ep.palette_id }}
+        run: |
+          python -u engine/v9_studio/run_v9_studio.py \
+            --episode-id "$EP_ID" \
+            --slot-idx "$EP_SLOT" \
+            --topic "$EP_TOPIC" \
+            --angle "$EP_ANGLE" \
+            --thumb-style "$EP_THUMB" \
+            --palette-id "$EP_PALETTE" \
+            --thumb-only
+
+      - name: Render Final 1280x720 Thumbnail PNG
+        run: |
+          mkdir -p out
+          cd remotion
+          npx tsc --noEmit
+          npx remotion still src/v9_studio/index.ts V9Thumbnail "../out/thumb_v95_${{ matrix.ep.episode_id }}.png" --gl=angle
+          ls -lh "../out/thumb_v95_${{ matrix.ep.episode_id }}.png"
+
+      - name: Upload Crisp Thumbnail
+        uses: actions/upload-artifact@v4
+        with:
+          name: v95-3panel-thumb-${{ matrix.ep.episode_id }}
+          path: out/thumb_v95_${{ matrix.ep.episode_id }}.png
+          retention-days: 7

@@ -1,96 +1,112 @@
-// UNDERCURRENT V9.4 — Exact Arandano 13 / TikTak Draw Full-Bleed Viral Thumbnails (1280x720)
-// Matches the exact visual hierarchy of the reference:
-// - Full-bleed razor-sharp 2D adult graphic-novel comic illustration edge-to-edge
-// - Natural 2-to-4 word punchy headline in bold Anton/Impact with heavy crisp black outline + hard comic shadow
-// - Vibrant comic yellow (#FFDF1E) & stark white (#FFFFFF), positioned cleanly in left negative space!
+// UNDERCURRENT V9.5 — 3-Panel Hand-Drawn Whiteboard Comic Thumbnail Studio
+// Pixel-faithful to the bright white 3-panel whiteboard comic style:
+//  - Top Row: [Yellow Highlighter Brush Word] + [Bold Black Marker Word] + [Red Marker Word + Red Underline] + Spark Lines!
+//  - Bottom Row: 3 Hand-Drawn Rounded Comic Panels telling the video's exact visual story (1 -> 2 -> 3)
+//  - 100% Razor-Sharp Vector Art + Studio Characters + Story-Specific AI SVGs (ZERO blurry AI faces / anime girls!)
 
 import React from "react";
-import { AbsoluteFill, Img, staticFile } from "remotion";
+import { AbsoluteFill, staticFile } from "remotion";
 import PLAN_RAW from "./v9_plan.json";
-import { V9Plan } from "./types";
+import { CharacterPoseId, ThumbPanelSpec, V9Plan, WhiteboardPropId } from "./types";
+import { WhiteboardCharacter, WhiteboardProp } from "./ComicArtKit";
 
 const PLAN = PLAN_RAW as unknown as V9Plan;
 const hasSinhala = (t?: string) => !!t && /[\u0D80-\u0DFF]/.test(t);
 
-const titleFont = (txt: string, lang = "en") =>
+const markerFont = (txt: string, lang = "en") =>
   hasSinhala(txt) || lang === "si"
     ? "'V9Sinhala', sans-serif"
-    : "'V9Anton', 'V9Bebas', Impact, 'Arial Black', sans-serif";
+    : "'V9Bangers', 'V9PermMarker', 'V9Anton', Impact, sans-serif";
 
-function fitStrokeText(txt: string, maxPx: number, maxWidth: number, isSi: boolean): number {
-  const len = Math.max(1, txt.trim().length);
-  const ratio = isSi ? 0.74 : 0.51;
-  return Math.max(58, Math.min(maxPx, Math.floor(maxWidth / (len * ratio))));
-}
-
-const V9ThumbFonts: React.FC = () => (
+const V95ThumbFonts: React.FC = () => (
   <style>{`
+    @font-face { font-family: 'V9Bangers'; src: url('${staticFile("v9/fonts/Bangers-Regular.woff2")}') format('woff2'), url('${staticFile("v9/fonts/Bangers-Regular.ttf")}') format('truetype'); font-weight: 400 900; }
+    @font-face { font-family: 'V9PermMarker'; src: url('${staticFile("v9/fonts/PermanentMarker-Regular.woff2")}') format('woff2'), url('${staticFile("v9/fonts/PermanentMarker-Regular.ttf")}') format('truetype'); font-weight: 400 900; }
     @font-face { font-family: 'V9Anton'; src: url('${staticFile("v9/fonts/Anton-Regular.woff2")}') format('woff2'), url('${staticFile("v9/fonts/Anton-Regular.ttf")}') format('truetype'); font-weight: 400 900; }
-    @font-face { font-family: 'V9Bebas'; src: url('${staticFile("v9/fonts/BebasNeue-Regular.woff2")}') format('woff2'), url('${staticFile("v9/fonts/BebasNeue-Regular.ttf")}') format('truetype'); font-weight: 400 900; }
     @font-face { font-family: 'V9Sinhala'; src: url('${staticFile("v9/fonts/NotoSansSinhala-Bold.ttf")}') format('truetype'); font-weight: 700; }
   `}</style>
 );
 
-const ComicImpactStack: React.FC<{
-  lines: { text: string; color: string }[];
-  x: number;
-  y: number;
-  maxWidth: number;
-  maxFontSize: number;
-  lang: string;
-  rotateDeg?: number;
-}> = ({ lines, x, y, maxWidth, maxFontSize, lang, rotateDeg = -1.8 }) => {
-  const cleanLines = lines.filter((l) => l.text && l.text.trim().length > 0);
-  if (cleanLines.length === 0) return null;
+/** Compute unified font size so all 3 headline chunks sit on ONE massive clean horizontal line inside 1140px! */
+function fitHeaderRow(w1: string, w2: string, w3: string, isSi: boolean): number {
+  const totalChars = w1.length + w2.length + w3.length + 3;
+  const charW = isSi ? 0.72 : 0.49; // Bangers is bold & condensed like FREE WHITEBOARD ANIMATION!
+  const est = Math.floor(1110 / Math.max(8, totalChars * charW));
+  return Math.max(66, Math.min(136, est));
+}
 
-  let curY = y;
+/** Authentic Hand-Drawn Rounded Whiteboard Panel Frame (double-ink organic corners) */
+const SketchPanelCard: React.FC<{
+  panel: ThumbPanelSpec;
+  idx: number;
+  tieColor: string;
+}> = ({ panel, idx, tieColor }) => {
+  const hasCustomSvg = typeof panel.svg_elements === "string" && panel.svg_elements.trim().length > 30;
+  const mode = panel.mode || (idx === 1 ? "diagram_center" : "character_prop");
+  const pose: CharacterPoseId = panel.character || (idx === 0 ? "idea" : idx === 2 ? "celebrate" : "none");
+  const prop: WhiteboardPropId = panel.prop || (idx === 0 ? "lightbulb" : idx === 1 ? "gears" : "chart_up_laptop");
+
   return (
-    <g transform={`rotate(${rotateDeg}, ${x}, ${y})`}>
-      {cleanLines.map((ln, idx) => {
-        const txt = ln.text.trim();
-        const isSi = hasSinhala(txt);
-        const fSize = fitStrokeText(txt, maxFontSize, maxWidth, isSi);
-        const strokeW = Math.max(14, Math.round(fSize * 0.18));
-        const lineY = curY + fSize * 0.88;
-        curY += fSize * 1.00;
-        return (
-          <g key={idx}>
-            <text
-              x={x + 6}
-              y={lineY + 9}
-              textAnchor="start"
-              fontFamily={titleFont(txt, lang)}
-              fontSize={fSize}
-              fontWeight={700}
-              fill="rgba(0,0,0,0.92)"
-              stroke="rgba(0,0,0,0.92)"
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              paintOrder="stroke fill"
-            >
-              {txt}
-            </text>
-            <text
-              x={x}
-              y={lineY}
-              textAnchor="start"
-              fontFamily={titleFont(txt, lang)}
-              fontSize={fSize}
-              fontWeight={700}
-              fill={ln.color}
-              stroke="#050608"
-              strokeWidth={strokeW}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              paintOrder="stroke fill"
-              letterSpacing={isSi ? "0.01em" : "0.02em"}
-            >
-              {txt}
-            </text>
-          </g>
-        );
-      })}
-    </g>
+    <div style={{ width: 386, height: 472, position: "relative", background: "#FFFFFF" }}>
+      <svg width={386} height={472} viewBox="0 0 386 472" style={{ width: 386, height: 472, display: "block" }}>
+        {/* Panel Inner Artwork */}
+        <g clipPath={`url(#panelClip${idx})`}>
+          {mode === "diagram_center" || pose === "none" ? (
+            hasCustomSvg ? (
+              <g transform="translate(13, 26)">
+                <svg width={360} height={420} viewBox="0 0 360 420" dangerouslySetInnerHTML={{ __html: panel.svg_elements || "" }} />
+              </g>
+            ) : (
+              <g transform="translate(23, 66)">
+                <WhiteboardProp prop={prop} />
+              </g>
+            )
+          ) : (
+            /* Character on Left/Bottom + Story-Specific Prop on Top-Right / Right! */
+            <>
+              {/* Story Prop (AI custom SVG or crisp studio prop) in right/upper-right zone */}
+              {hasCustomSvg ? (
+                <g transform="translate(168, 22)">
+                  <svg width={204} height={240} viewBox="0 0 360 420" dangerouslySetInnerHTML={{ __html: panel.svg_elements || "" }} />
+                </g>
+              ) : (
+                <g transform="translate(174, 38) scale(0.58)">
+                  <WhiteboardProp prop={prop} />
+                </g>
+              )}
+
+              {/* Expressive Studio Whiteboard Character on Left/Bottom */}
+              <g transform="translate(6, 136) scale(1.04)">
+                <WhiteboardCharacter pose={pose} tieColor={tieColor} />
+              </g>
+            </>
+          )}
+        </g>
+
+        <defs>
+          <clipPath id={`panelClip${idx}`}>
+            <rect x={8} y={8} width={370} height={456} rx={20} />
+          </clipPath>
+        </defs>
+
+        {/* Crisp Hand-Drawn Double-Ink Rounded Border (matching image_3c0382.png!) */}
+        <path
+          d="M 28 8 Q 193 4 358 9 Q 379 10 378 30 Q 381 236 377 442 Q 376 464 356 464 Q 193 467 30 463 Q 9 462 9 442 Q 6 236 10 30 Q 10 9 28 8 Z"
+          fill="none"
+          stroke="#111318"
+          strokeWidth={5.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M 24 10 Q 193 7 362 11"
+          fill="none"
+          stroke="#111318"
+          strokeWidth={2.0}
+          opacity={0.45}
+        />
+      </svg>
+    </div>
   );
 };
 
@@ -98,79 +114,134 @@ export const ThumbnailStudio: React.FC = () => {
   const lang = PLAN.language || "en";
   const th = PLAN.thumbnail;
 
-  const l1 = String(th?.line1 ?? "THE HIDDEN").trim().toUpperCase();
-  const l2 = String(th?.line2 ?? "TRUTH").trim().toUpperCase();
-  const artUrl = th?.hero_art_src ? staticFile(th.hero_art_src) : null;
+  // Resolve the 3 punchy header parts cleanly
+  const fallbackWords = `${th?.line1 || "WHY IDEAS"} ${th?.line2 || "WORK"}`.trim().split(/\s+/);
+  const wYellow = String(th?.word_yellow || fallbackWords[0] || "WHY").trim().toUpperCase();
+  const wBlack = String(th?.word_black || fallbackWords[1] || "YOUR BRAIN").trim().toUpperCase();
+  const wRed = String(th?.word_red || fallbackWords.slice(2).join(" ") || "FALLS!").trim().toUpperCase();
 
-  // 1. TOP YELLOW BANNER (Like "EXPLORACIONES")
-  if (th.style === "tiktak_top_banner_action") {
-    const joined = `${l1} ${l2}`.trim();
-    const oneLine = joined.length <= 15;
-    return (
-      <AbsoluteFill style={{ background: "#080b12", overflow: "hidden" }}>
-        <V9ThumbFonts />
-        {artUrl ? <Img src={artUrl} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
-        <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.12) 38%, rgba(0,0,0,0.0) 70%)" }} />
-        <svg width={1280} height={720} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-          <ComicImpactStack
-            lines={oneLine ? [{ text: joined, color: "#FFDF1E" }] : [{ text: l1, color: "#FFDF1E" }, { text: l2, color: "#FFFFFF" }]}
-            x={46}
-            y={36}
-            maxWidth={920}
-            maxFontSize={oneLine ? 132 : 114}
-            lang={lang}
-            rotateDeg={-1.0}
-          />
-        </svg>
-      </AbsoluteFill>
-    );
-  }
+  const isSi = hasSinhala(wYellow + wBlack + wRed) || lang === "si";
+  const hSize = fitHeaderRow(wYellow, wBlack, wRed, isSi);
 
-  // 2. WHITE TOP + YELLOW BOTTOM (Like "SE ME SUBIO EL MUERTO" / "SE MOVIO MI REFLEJO")
-  if (th.style === "tiktak_top_left_drama") {
-    return (
-      <AbsoluteFill style={{ background: "#080b12", overflow: "hidden" }}>
-        <V9ThumbFonts />
-        {artUrl ? <Img src={artUrl} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
-        <AbsoluteFill style={{ background: "linear-gradient(95deg, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.28) 38%, rgba(0,0,0,0.0) 62%)" }} />
-        <svg width={1280} height={720} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-          <ComicImpactStack
-            lines={[
-              { text: l1, color: "#FFFFFF" },
-              { text: l2, color: "#FFDF1E" },
-            ]}
-            x={50}
-            y={74}
-            maxWidth={540}
-            maxFontSize={138}
-            lang={lang}
-            rotateDeg={-1.8}
-          />
-        </svg>
-      </AbsoluteFill>
-    );
-  }
+  const panels: ThumbPanelSpec[] =
+    Array.isArray(th?.panels) && th.panels.length >= 3
+      ? th.panels.slice(0, 3)
+      : [
+          { mode: "character_prop", character: "idea", prop: "lightbulb" },
+          { mode: "diagram_center", character: "none", prop: "gears" },
+          { mode: "character_prop", character: "celebrate", prop: "chart_up_laptop" },
+        ];
 
-  // 3. BOLD YELLOW LEFT STACK (Like "DEEP WEB" / "REDES SOCIALES")
+  const tieColors = ["#2563EB", "#EF233C", "#22C55E"];
+
   return (
-    <AbsoluteFill style={{ background: "#080b12", overflow: "hidden" }}>
-      <V9ThumbFonts />
-      {artUrl ? <Img src={artUrl} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
-      <AbsoluteFill style={{ background: "linear-gradient(95deg, rgba(0,0,0,0.64) 0%, rgba(0,0,0,0.24) 38%, rgba(0,0,0,0.0) 62%)" }} />
-      <svg width={1280} height={720} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-        <ComicImpactStack
-          lines={[
-            { text: l1, color: "#FFDF1E" },
-            { text: l2, color: "#FFDF1E" },
-          ]}
-          x={52}
-          y={170}
-          maxWidth={535}
-          maxFontSize={148}
-          lang={lang}
-          rotateDeg={-2.0}
-        />
-      </svg>
+    <AbsoluteFill style={{ background: "#FFFFFF", overflow: "hidden", padding: "24px 36px 26px", boxSizing: "border-box" }}>
+      <V95ThumbFonts />
+
+      {/* TOP ROW: Iconic 3-Part Hand-Brushed Whiteboard Title (Yellow Brush + Black Ink + Red Underlined!) */}
+      <div
+        style={{
+          height: 176,
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 28,
+          position: "relative",
+        }}
+      >
+        {/* Top-Left Hand-Drawn Spark Bursts */}
+        <svg width={76} height={120} viewBox="0 0 76 120" style={{ position: "absolute", left: 4, top: 14, pointerEvents: "none" }}>
+          <path d="M 28 20 L 54 44 M 10 56 L 44 64 M 18 96 L 48 84" stroke="#111318" strokeWidth={7.5} strokeLinecap="round" />
+        </svg>
+
+        {/* WORD 1: Bold Black Marker on Jagged Neon Yellow Highlighter Brush Swatch! */}
+        <div style={{ position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "6px 28px" }}>
+          <svg
+            viewBox="0 0 320 130"
+            preserveAspectRatio="none"
+            style={{ position: "absolute", inset: -8, width: "calc(100% + 16px)", height: "calc(100% + 16px)", pointerEvents: "none" }}
+          >
+            <path
+              d="M 18 22 L 302 10 L 290 28 L 314 38 L 296 56 L 312 74 L 294 94 L 308 112 L 12 122 L 26 102 L 6 86 L 24 68 L 8 48 L 26 32 Z"
+              fill="#FFEE1A"
+            />
+          </svg>
+          <span
+            style={{
+              position: "relative",
+              fontFamily: markerFont(wYellow, lang),
+              fontSize: hSize,
+              lineHeight: 0.94,
+              color: "#111318",
+              letterSpacing: isSi ? "0.01em" : "0.03em",
+              transform: "rotate(-2.2deg)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {wYellow}
+          </span>
+        </div>
+
+        {/* WORD 2: Crisp Thick Black Marker */}
+        <span
+          style={{
+            fontFamily: markerFont(wBlack, lang),
+            fontSize: hSize,
+            lineHeight: 0.94,
+            color: "#111318",
+            letterSpacing: isSi ? "0.01em" : "0.025em",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {wBlack}
+        </span>
+
+        {/* WORD 3: Bold Crimson Red Marker + Curved Hand-Drawn Red Underline! */}
+        <div style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "center" }}>
+          <span
+            style={{
+              fontFamily: markerFont(wRed, lang),
+              fontSize: hSize,
+              lineHeight: 0.94,
+              color: "#EE1D23",
+              letterSpacing: isSi ? "0.01em" : "0.025em",
+              transform: "rotate(-1deg)",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {wRed}
+          </span>
+          <svg
+            viewBox="0 0 320 28"
+            preserveAspectRatio="none"
+            style={{ width: "102%", height: 22, marginTop: -2, overflow: "visible" }}
+          >
+            <path d="M 8 20 Q 160 2 312 14" fill="none" stroke="#EE1D23" strokeWidth={11} strokeLinecap="round" />
+          </svg>
+        </div>
+
+        {/* Top-Right Hand-Drawn Spark Bursts */}
+        <svg width={76} height={120} viewBox="0 0 76 120" style={{ position: "absolute", right: 4, top: 14, pointerEvents: "none" }}>
+          <path d="M 48 20 L 22 44 M 66 56 L 32 64 M 58 96 L 28 84" stroke="#111318" strokeWidth={7.5} strokeLinecap="round" />
+        </svg>
+      </div>
+
+      {/* BOTTOM ROW: 3 Hand-Drawn Whiteboard Story Comic Panels Side-by-Side! */}
+      <div
+        style={{
+          marginTop: 18,
+          display: "flex",
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 24,
+        }}
+      >
+        {panels.map((pn, i) => (
+          <SketchPanelCard key={i} panel={pn} idx={i} tieColor={tieColors[i % tieColors.length]} />
+        ))}
+      </div>
     </AbsoluteFill>
   );
 };

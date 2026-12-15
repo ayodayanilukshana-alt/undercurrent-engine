@@ -156,11 +156,9 @@ def stage_prepare(
         pub_v9_dir=pub_v9,
         episode_id=ep["episode_id"],
         seed=seed,
+        language=language,
     )
-    if art_res.get("hero_art_src"):
-        th["hero_art_src"] = art_res["hero_art_src"]
-    if art_res.get("hero_svg_elements"):
-        th["hero_svg_elements"] = art_res["hero_svg_elements"]
+    th.update(art_res)
     sb["thumbnail"] = th
 
     plan_path = os.path.join(src_v9, "v9_plan.json")
