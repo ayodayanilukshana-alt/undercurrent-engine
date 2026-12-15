@@ -799,10 +799,10 @@ RULES:
   - Middle chapters: Deep scientific/historical mechanisms, surprising case studies, counter-intuitive experiments, hidden failures, and plot twists
   - Final chapter: Unifying mental model & unforgettable reframe of the opening
 - Thumbnail spec (`thumbnail`):
-  - `line1`: 1–2 HUGE bold words (<= 14 chars, e.g. `"DEEP WEB"`, `"SE MOVIO"`, `"TRUST TRAP"`)
-  - `line2`: 1–2 HUGE bold words (<= 14 chars, e.g. `"SECRET"`, `"1904 RACE"`, `"BRAIN LIE"`)
-  - `shock_number`: optional 1 short shock stat (<= 8 chars) OR `""` (empty string is great for ultra-clean TikTak Draw look!)
-  - `visual_brief`: 1 vivid concrete description of an expressive 2D cartoon person reacting to the story's most dramatic scene on the right side of a dark atmospheric 16:9 frame!
+  - `line1` + `line2` MUST read together as ONE natural, grammatical, ultra-clickable 2-to-4 word English phrase (NEVER choppy broken English like "PAIN LIE LAST 3 SEC"!). Great examples: `line1="YOUR BRAIN", line2="IS LYING"` OR `line1="THE 3-SECOND", line2="ILLUSION"` OR `line1="NEVER TRUST", line2="YOUR MEMORY"` OR `line1="DEEP WEB", line2="SECRETS"`.
+  - Each line <= 13 characters!
+  - `shock_number`: always `""` (keep thumbnail ultra-clean like Arandano 13 / TikTak Draw!).
+  - `visual_brief`: 1 vivid, concrete visual scene description featuring an ADULT person with realistic proportions and an intense shocked/horrified/fascinated expression interacting with ONE iconic physical object/prop from the story inside a dramatic dark atmospheric setting (e.g. "a shocked young man in a dimly lit hospital room staring at a glowing red heart monitor spike", or "an alarmed engineer in a dark cockpit staring at a cracking square airplane window high above storm clouds") — NEVER mention cartoons, kids, chibi, or whiteboards!
 
 Return STRICT JSON:
 {{
